@@ -1,0 +1,102 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+## Exercice 6:
+
+```{r}
+x <- c(1,2,3,4,5,6)
+theta <- 1.5118
+
+f <- function(x,theta){
+  theta^x * exp(-theta) / factorial(x) * (1 - exp(-theta))
+}
+
+loglik_f <- function(theta, x){
+  n <- length(x)
+  -n*theta + log(theta)*sum(x) - sum(log(factorial(x))) - n*log(1-exp(-theta))
+}
+
+deriv_loglik_f <- function(theta, x){
+  n <- length(x)
+  -n + sum(x)/theta -n*exp(-theta)/(1-exp(-theta))
+}
+
+deriv_loglik_f_2 <- function(theta, x){
+  n <- length(x)
+  -sum(x)/theta^2 + n*exp(-theta)/(1-exp(-theta))^2
+}
+```
+
+```{r}
+plot(seq(1,6,0.01), f(seq(1,6,0.01), theta), 
+     xlab = "x", ylab = expression(f(x,theta)),
+     main = "Expression de f",
+     type="l", lwd=2)
+```
+
+```{r}
+newton_raphson <- function(theta0, x, tol = 1e-8, max_iter = 10000){
+  theta <- theta0
+  
+  for (k in 1:max_iter){
+    score <- deriv_loglik_f(theta, x)
+    hess  <- deriv_loglik_f_2(theta, x)
+    
+    theta_new <- theta - score / hess
+    
+    if (abs(theta_new - theta) < tol){
+      return(list(theta = theta_new, iter = k))
+    }
+    theta <- theta_new
+  }
+  stop("Non-convergence")
+}
+
+```
+
+```{r}
+newton_raphson(theta0 = theta, x = x)
+
+est_theta <- newton_raphson(theta0 = theta, x = x)$theta
+f(x,est_theta)
+
+```
+
+## Exercice 7:
+
+```{r}
+x <- c(1,2,3,4,5,6)
+theta <- 1.5118
+
+neg_loglik <- function(theta, x){
+  if (theta <= 0) return(Inf)  # contrainte θ > 0
+  -loglik_f(theta, x)
+}
+
+res_opt <- optimize(
+  f = neg_loglik,
+  interval = c(0, 7),
+  x = x
+)
+
+res_opt
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 

@@ -1,0 +1,241 @@
+---
+output:
+  pdf_document: 
+    latex_engine: xelatex
+  html_notebook: default
+  html_document:
+    df_print: paged
+---
+
+```{r setup, include=FALSE}
+library(rgl)
+knitr::opts_chunk$set(echo = TRUE)
+options(rgl.useNULL = TRUE)
+rgl::setupKnitr(autoprint = TRUE)
+```
+
+---
+
+# Exercice 6 et 7
+
+Intéressons-nous à l’estimation des paramètres d’une loi de Poisson tronquée  
+(typiquement utilisée en Biologie et en Fiabilité) de densité (fonction de masse) :
+
+\[
+f(x;\theta)=\frac{\theta^x e^{-\theta}}{x!(1-e^{-\theta})}, \quad x=1,2,\dots
+\]
+
+La log-vraisemblance s’écrit :
+
+\[
+\ell(\theta)=-n\theta+\log(\theta)\sum_i x_i-\sum_i \log(x_i!)-n\log(1-e^{-\theta})
+\]
+
+d’où :
+
+\[
+\frac{d\ell}{d\theta}(\theta)
+=
+-n+\frac{\sum_i x_i}{\theta}
+-
+\frac{ne^{-\theta}}{1-e^{-\theta}}
+\]
+
+Si on pose :
+
+\[
+\frac{d\ell}{d\theta}(\theta)=0
+\]
+
+l’équation n’admet pas de solution explicite en \(\theta\).  
+Or on peut déterminer de façon relativement directe la dérivée seconde de \(\ell\) par rapport à \(\theta\).
+
+On aura donc recours préférentiellement à l’algorithme de **Newton-Raphson**
+pour calculer l’estimation par maximum de vraisemblance de \(\theta\).
+
+On a de fait :
+
+\[
+\frac{d^2\ell}{d\theta^2}(\theta)
+=
+-\frac{\sum_i x_i}{\theta^2}
++
+\frac{ne^{-\theta}}{(1-e^{-\theta})^2}
+\]
+
+En combinant les expressions des dérivées première et seconde, on peut utiliser la formule de mise à jour de l’algorithme de Newton-Raphson et obtenir une estimation de \(\theta\).
+
+Le faire pour les données groupées suivantes :
+
+| x | fx |
+|---|---|
+| 1 | 1486 |
+| 2 | 694 |
+| 3 | 195 |
+| 4 | 37 |
+| 5 | 10 |
+| 6 | 1 |
+
+où, pour chaque valeur de \(x\), \(fx\) est la fréquence observée.
+
+Comme valeur initiale du paramètre, on pourra prendre la moyenne des observations :
+
+\[
+\theta_0 = 1.5118
+\]
+
+
+---
+
+```{r}
+# On prépare les données groupées
+x <- c(1,2,3,4,5,6)
+fx <- c(1486, 694, 195, 37, 10, 1)
+
+n <- sum(fx)
+S <- sum(x*fx)
+
+theta0 <- S / n
+theta0
+```
+
+On retrouve $\theta_0 = 1.5118$
+
+
+```{r}
+# On définit les fonctions score et hessienne de la log-vraisemblance
+
+score <- function(theta) {
+  -n + S/theta - n * exp(-theta) / (1 - exp(-theta))
+}
+
+hessian <- function(theta) {
+  -S / theta^2 + n * exp(-theta) / (1 - exp(-theta))^2
+}
+```
+
+On va maintenant estimer le maximum de vraisemblance de deux façon:
+
+## En utilisant la fonction *optim()*
+```{r}
+# En utilisant la fonction optim()
+f <- function(x,theta){
+  theta^x * exp(-theta) / factorial(x) * (1 - exp(-theta))
+}
+
+loglik <- function(theta) {
+  -n*theta + S*log(theta) - sum(fx*log(factorial(x)))-n*log(1 - exp(-theta))
+}
+
+theta_grid <- seq(0.01, 7, length = 500)
+ll_vals <- sapply(theta_grid, loglik)
+
+opt <- optimize(loglik,lower=0.5,upper=1.5,maximum=TRUE)
+
+theta_hat <- opt$maximum
+
+theta_hat
+```
+
+## En utilisant l'algorithme de Newton-Raphson
+
+```{r}
+# Recode la fonction score et hessian
+score <- function(theta, n, S) {
+  return(-n + S/theta - (n * exp(-theta)) / (1 - exp(-theta)))}
+hessian <- function(theta, n, S) {
+  return(-S / theta^2 + (n * exp(-theta)) / (1 - exp(-theta))^2)}
+
+theta <- theta0 # Valeur initiale
+eps <- 1e-8
+max_iter <- 100
+for (i in 1:max_iter) {
+  g <- score(theta, n, S)
+  h <- hessian(theta, n, S)
+  theta_new <- theta - g/h
+  cat("Itération", i, ": theta =", round(theta_new, 6), "\n")
+  if (abs(theta_new - theta) < eps) {
+    theta <- theta_new
+    break
+  }
+  theta <- theta_new
+}
+cat("\nL'estimation par maximum de vraisemblance est :", theta, "\n")
+```
+
+On tombe alors sur des résultats quasi identiques (différence se faisant voir à $10^{-7}$ près).
+
+On observe alors à l'issue de cet exemple que l'algorithme converge très rapidement. Dans notre cas, si on prend pour critère de convergence $|\theta_{est}-\theta|<\epsilon$ avec $\epsilon = 10^{-4}$, l'algorithme converge en $5$ itérations, ce qui illustre parfaitement la convergence quadratique de la méthode dans un cadre univarié régulier. Ce comportement est attendu : la log-vraisemblance de la Poisson tronquée est infiniment différentiable, strictement concave, et son unique maximum global est dans le bassin d'attraction de $\theta_0$.
+
+```{r}
+# ─── Graphique 1 : courbe de log-vraisemblance ──────────────────────────────
+theta_grid <- seq(0.3, 2.5, length.out = 500)
+ll_vals    <- sapply(theta_grid, loglik)
+
+plot(theta_grid, ll_vals,
+     type = "l", lwd = 2, col = "steelblue",
+     xlab = expression(theta),
+     ylab = expression(log_vrais(theta)),
+     main = "Log-vraisemblance de la loi de Poisson tronquée")
+abline(v = theta_hat, col = "red",    lty = 2, lwd = 2)
+abline(v = theta0,    col = "orange", lty = 2, lwd = 2)
+legend("topright",
+       legend = c(
+         paste("EMV = ", round(theta_hat,4)),
+         paste("theta_{0} = ", round(theta0,4))),
+       col = c("red", "orange"), lty = 2, lwd = 2)
+```
+
+```{r}
+# ─── Graphique 2 : convergence de Newton-Raphson ────────────────────────────
+theta_nr  <- theta0
+eps_nr    <- 1e-8
+max_iter  <- 100
+traj_nr   <- theta_nr
+score_traj <- abs(score(theta_nr, n, S))
+
+for (i in 1:max_iter) {
+  g         <- score(theta_nr, n, S)
+  h         <- hessian(theta_nr, n, S)
+  theta_new <- theta_nr - g / h
+  traj_nr   <- c(traj_nr, theta_new)
+  score_traj <- c(score_traj, abs(score(theta_new, n, S)))
+  if (abs(theta_new - theta_nr) < eps_nr) { theta_nr <- theta_new; break }
+  theta_nr <- theta_new
+}
+
+niter <- length(traj_nr)
+
+par(mfrow = c(1, 2))
+
+# Convergence de l
+plot(0:(niter-1), traj_nr,
+     type = "b", pch = 19, col = "purple", lwd = 2,
+     xlab = "Itération", ylab = expression(hat(theta)[i]),
+     main = "Convergence de theta")
+abline(h = theta_hat, col = "red", lty = 2)
+legend("topright", legend = paste0("EMV = ", round(theta_hat, 6)),
+       col = "red", lty = 2)
+
+# Décroissance du score en échelle log
+plot(0:(niter-1), score_traj,
+     type = "b", pch = 19, col = "darkorange", lwd = 2,
+     log  = "y",
+     xlab = "Itération", ylab = "|score(theta)| (échelle log)",
+     main = "Décroissance du score")
+
+par(mfrow = c(1, 1))
+```
+La valeur initiale $\theta_0 = \frac{S}{n} = 1.5118$ correspond à la moyenne empirique des observations.
+
+Le graphique de gauche montre que la suite $(\hat\theta_i)$ converge de manière monotone depuis $\theta_0  = 1.5118$ vers l'EMV: dès la première itération, l'algorithme se situe très proche de la solution, et les itérations suivantes ne font qu'affiner la précision au niveau des décimales. 
+
+Le graphique de droite, qui représente $|l'(\theta_i)|$ en échelle logarithmique, illustre la décroissance quadratique du résidu. On observe concrètement que le score passe de l'ordre de $10^2$ à l'itération 0 à $10^{-12}$ en 6 itérations, chaque itération multipliant approximativement le nombre de décimales correctes par deux.
+
+```{r}
+cat(sprintf("%-25s | %-15.8f | %-15.4f\n", "optimize()",      theta_hat, loglik(theta_hat)))
+cat(sprintf("%-25s | %-15.8f | %-15.4f\n", "Newton-Raphson",  theta_nr,  loglik(theta_nr)))
+cat(sprintf("\nDifférence : |theta_NR - theta_opt| = %.2e\n", abs(theta_nr - theta_hat)))
+```
+
+Les deux méthodes produisent des estimations numériquement identiques à $10^{-7}$ près. Cependant, elles sont de nature fondamentalement différente : optimize est une méthode de recherche directe (sans dérivées) adaptée aux problèmes univariés, tandis que Newton-Raphson exploite les dérivées analytiques de la log-vraisemblance pour une convergence quadratique. Pour ce problème univarié à log-vraisemblance régulière, optimize est tout à fait adéquat. Newton-Raphson devient indispensable en dimension supérieure où les méthodes de recherche directe univariées ne s'appliquent plus, ou lorsque la convergence en peu d'itérations est critique.

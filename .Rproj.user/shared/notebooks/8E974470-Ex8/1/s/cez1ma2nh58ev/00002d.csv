@@ -1,0 +1,5 @@
+"0","legend(""topright"","
+"0","       legend = c("
+"0","         ""Densité avec les valeurs réelles"","
+"0","         ""Densité avec les valeurs estimées""),"
+"0","       col = c(""blue"", ""red""), lwd = 2.5, lty = c(1, 2))"

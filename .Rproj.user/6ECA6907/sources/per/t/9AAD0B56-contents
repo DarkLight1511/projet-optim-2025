@@ -1,0 +1,528 @@
+---
+title: "Projet Opti"
+output:
+  html_document:
+    df_print: paged
+  pdf_document: default
+  html_notebook: default
+---
+
+```{r setup, include=FALSE}
+#install.packages("rgl")
+library(rgl)
+setupKnitr(autoprint = TRUE)
+```
+
+# Exercice 1
+
+Afin d'illustrer l'utilisation de l'algorithme du simplexe de Nelder-Mead, l'appliquer, sous R, à la détermination du minimum de la fonction dite de Rosenbrock :
+
+$$
+f(\theta_1, \theta_2) = 100(\theta_2 - \theta_1^2)^2 + (1 - \theta_1)^2
+$$
+
+avec $\varepsilon = 0.0001$.
+
+L'algorithme est accessible via la fonction R `optim()`.
+
+## Visualisation de la fonction de Rosenbrock
+
+Tout d'abord nous allons représenter la fonction de Rosenbrock
+
+```{r}
+f <- function(x, y) {
+  100 * (y - x^2)^2 + (1 - x)^2
+}
+
+x <- seq(-2, 2, length = 150)
+y <- seq(-1, 3, length = 150)
+
+z <- outer(x, y, f)
+z_norm <- (z - min(z)) / (max(z) - min(z))
+```
+
+```{r rosenbrock-3d, fig.width=7, fig.height=5}
+# palette (du bleu au rouge)
+nbcol <- 100
+pal <- colorRampPalette(c("blue", "cyan", "yellow", "red"))(nbcol)
+cols <- pal[ cut(z_norm, breaks = nbcol, include.lowest = TRUE) ]
+
+persp3d(
+  x, y, z,
+  col = cols,
+  xlab = "theta_1",
+  ylab = "theta_2",
+  zlab = "f(theta_1, theta_2)"
+)
+```
+
+```{r}
+filled.contour(
+  x, y, z,
+  nlevels = 30,
+  color.palette = terrain.colors,
+  xlab = expression(theta[1]),
+  ylab = expression(theta[2]),
+  main = "Courbes de niveau de la fonction de Rosenbrock"
+)
+```
+
+```{r}
+contour(
+  x, y, z,
+  nlevels = 30,
+  xlab = expression(theta[1]),
+  ylab = expression(theta[2]),
+  main = "Courbes de niveau de la fonction de Rosenbrock"
+)
+
+# minimum théorique
+points(1, 1, pch = 19, col = "red")
+text(1, 1, "(1,1)", pos = 4, col = "red")
+
+```
+
+## Recherche du minimum
+
+On cherche à trouver le minimum théorique de la fonction. 
+
+```{r}
+f <- function(theta){
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  100 * (theta2 - theta1^2)^2 + (1 - theta1)^2
+}
+
+eps <- 0.0001
+```
+
+```{r}
+theta <- c(-1.2,1)
+res <- optim(par = theta, fn = f, method = "Nelder-Mead", control = list(maxit = 10000))
+res
+
+
+theta <- c(1,1)
+
+# Résultat théorique
+f(theta)
+
+# Résultat obtenu par Nelder-Mead
+f(res$par)
+```
+
+On en déduit que le minimum théorique est en (1,1)
+
+## Évolution de la méthode sur le diagramme de contour
+
+```{r}
+theta <- c(-1.2,1)
+
+traj <- matrix(NA, nrow = 0, ncol = 2)
+
+f_trace <- function(theta) {
+  traj <<- rbind(traj, theta)
+  100 * (theta[2] - theta[1]^2)^2 + (1 - theta[1])^2
+}
+
+res <- optim(par = theta, fn = f_trace, method = "Nelder-Mead", control = list(maxit = 10000))
+
+contour(
+  x, y, z,
+  nlevels = 30,
+  xlab = expression(theta[1]),
+  ylab = expression(theta[2]),
+  main = "Évolution de Nelder–Mead sur la fonction de Rosenbrock"
+)
+
+# trajectoire
+lines(traj[,1], traj[,2], col = "blue", lwd = 2)
+points(traj[,1], traj[,2], pch = 20, col = "blue")
+
+# point initial
+points(theta[1], theta[2], pch = 19, col = "black")
+text(theta[1], theta[2], "départ", pos = 4)
+
+# minimum théorique
+points(1, 1, pch = 19, col = "red")
+text(1, 1, "(1,1)", pos = 4, col = "red")
+
+```
+
+## Tests de convergence
+
+A présent, on représente l'évolution de la probabilité de convergence de l'algorithme vers la solution en fonction du paramètre reltol de la fonction optim, pour des conditions initiales tirées uniformément dans le carré [-2,2]x[-2,2].
+
+```{r}
+theta <- c(1, 1)
+
+n <- 100
+theta_chap <- cbind(
+  runif(n, min = -2, max = 2),
+  runif(n, min = -2, max = 2)
+)
+
+eps <- c(1e-2, 1e-3, 1e-4, 1e-5, 1e-6,1e-7,1e-8,1e-9,1e-10,1e-11,1e-12)
+
+percconv <- rep(NA,length(eps))
+for (j in (1:length(eps))) {
+  conv <- logical(n)
+  
+  for (i in 1:n) {
+    res <- optim(
+      par = theta_chap[i, ],
+      fn = f,
+      method = "Nelder-Mead", 
+      control = list(maxit = 100000,reltol=eps[j])
+    )
+    
+    # convergence selon la distance au minimum
+    conv[i] <- (sqrt(sum((res$par - theta)^2)) < 1e-2)
+  }
+  percconv[j] <- mean(conv)
+  cat("Pourcentage de convergence à Ɛ =", eps[j], ":", mean(conv) * 100, "%\n")
+  
+}
+plot(eps,percconv,type="l",xlim=c(1e-12,1e-2),log="x", col="red", lwd=2, main="Convergence de l'algorithme selon Ɛ")
+
+```
+
+## Performance de l'algorithme
+
+On va mesurer la performance de l'algorithme, en calculant la probabilité de convergence selon le nombre d'itérations
+
+```{r}
+n <- 100
+taubnm <- NULL
+for (i in 1:n){
+  ini <- runif(2,-2,2)
+  nm <- optim(ini, f, method = "Nelder-Mead", control = list(maxit=10000))
+  if (nm$convergence != 0){
+    taubnm <- c(taubnm, Inf)
+  } else {
+    taubnm <- c(taubnm, sum(nm$counts[1]))
+  }
+}
+rhonm <- taubnm/pmin(taubnm)
+
+R <- floor(1.5*taubnm[taubnm!=Inf])
+rhonm[rhonm!=Inf] <- R
+
+fnm <- function(x, N=n){
+  ans <- rep(NA, length(x))
+  for (i in 1:length(x)){
+    ans[i] <- sum(rhonm <= x[i])/N
+  }
+  return(ans)
+}
+```
+
+```{r}
+x <- seq(1, max(R)*1.1, length.out = 10000)
+y <- fnm(x)
+plot(x, y, 
+     xlim = c(1,max(R)*1.1), 
+     ylim = c(0,1.2), 
+     ylab = "Probabilité de convergence", 
+     xlab = expression(pi), 
+     lwd=2, type = "s", 
+     main="Performance de l'algorithme de Nelder-Mead")
+lines(x, rep(1,length(x)), lwd=1, type = "s", col="red")
+abline(v=max(R), col="red", lty="dashed")
+```
+
+------------------------------------------------------------------------
+
+# Exercice 2
+
+Afin d'illustrer l'utilisation de l'algorithme de la plus grande pente, l'appliquer, sous R, à la fonction de Rosenbrock:
+
+$$
+f(\theta_1, \theta_2) = 100(\theta_2 - \theta_1^2)^2 + (1 - \theta_1)^2
+$$
+
+On constatera que la convergence est extrêmement lente. L'algorithme devra être programmé.
+
+### Algorithme du gradient ou algorithme de la plus grande pente
+
+On se donne un point/itéré initial $x_0 \in E$ et un seuil de tolérance $\varepsilon > 0$. L'algorithme du gradient définit une suite d'itérés\
+$x_1, x_2, \ldots \in E$, jusqu'à ce qu'un test d'arrêt soit satisfait.
+
+Il passe de $x_k$ à $x_{k+1}$ par les étapes suivantes :
+
+1.  **Simulation** : calcul de $\nabla f(x_k)$.
+2.  **Test d'arrêt** : si $\lVert \nabla f(x_k) \rVert \le \varepsilon$, arrêt.
+3.  **Calcul du pas** $\alpha_k > 0$ par une règle de recherche linéaire sur $f$ en $x_k$ le long de la direction $-\nabla f(x_k)$.
+4.  **Nouvel itéré** :\
+    $$
+    x_{k+1} = x_k - \alpha_k \nabla f(x_k).
+    $$
+
+## Recherche du minimum
+
+Dans un premier temps on va prendre $\alpha_k$ un pas fixe. On utilise donc la méthode du gradient à pas fixe
+
+```{r}
+f <- function(theta){
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  100 * (theta2 - theta1^2)^2 + (1 - theta1)^2
+}
+
+grad_f <- function(theta){
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  c(
+    -400 * theta1 * (theta2 - theta1^2) - 2 * (1 - theta1),
+     200 * (theta2 - theta1^2)
+  )
+}
+
+meth_grad_pas_fixe <- function(x0, func = f, gradient = grad_f, alpha = 1e-4, eps = 1e-4, maxit = 10000){
+  x_k <- x0
+  it <- 0
+  path <- matrix(x_k, nrow = 1)
+  while (it < maxit){
+    grad <- gradient(x_k)
+    
+    #print(sqrt(sum(grad^2)) <= eps)
+    #print(grad^2)
+    
+    if(is.na(sqrt(sum(grad^2)))) break
+    if(sqrt(sum(grad^2)) <= eps) break
+    x_k <- x_k - alpha * grad
+    path <- rbind(path, x_k)
+    it <- it + 1
+  }
+  list(par = x_k, value = func(x_k), iterations = it, path = path)
+}
+```
+
+```{r}
+# Point initial
+x0 <- c(-1.2, 1)
+alpha <- 1e-3
+
+res <- meth_grad_pas_fixe(x0, f, grad_f, alpha)
+res$par
+res$value
+```
+
+## Évolution de la méthode sur le diagramme de contour
+
+```{r}
+x <- seq(-2, 2, length.out = 200)
+y <- seq(-1, 3, length.out = 200)
+
+z <- outer(
+  x, y,
+  Vectorize(function(x1, x2)
+    100 * (x2 - x1^2)^2 + (1 - x1)^2)
+)
+
+x0 <- c(-1.2, 1)
+alpha <- 1e-3
+
+res <- meth_grad_pas_fixe(x0, f, grad_f, alpha)
+traj <- res$path
+```
+
+
+```{r}
+theta <- c(-1.2,1)
+
+contour(
+  x, y, z,
+  nlevels = 30,
+  xlab = expression(theta[1]),
+  ylab = expression(theta[2]),
+  main = "Évolution de la méthode du gradient à pas fixe \n sur la fonction de Rosenbrock"
+)
+
+# trajectoire
+lines(traj[,1], traj[,2], col = "blue", lwd = 2)
+points(traj[,1], traj[,2], pch = 20, col = "blue")
+
+# point initial
+points(theta[1], theta[2], pch = 19, col = "black")
+text(theta[1], theta[2], "départ", pos = 4)
+
+# minimum théorique
+points(1, 1, pch = 19, col = "red")
+text(1, 1, "(1,1)", pos = 4, col = "red")
+```
+
+## Tests de convergence
+
+```{r}
+theta <- c(1, 1)   # minimum théorique
+maxit <- 1000
+
+n <- 100
+theta_chap <- cbind(
+  runif(n, min = -2, max = 2),
+  runif(n, min = -2, max = 2)
+)
+
+eps <- c(1e-2, 1e-3, 1e-4, 1e-5, 1e-6,1e-7,1e-8,1e-9,1e-10,1e-11,1e-12)
+percconv <- rep(NA,length(eps))
+
+for (j in (1:length(eps))) {
+  conv <- logical(n)
+  
+  pb = txtProgressBar(min = 0, max = n, style = 3)
+  for (i in 1:n) {
+    setTxtProgressBar(pb, i)
+    res <- meth_grad_pas_fixe(
+      x0 = theta_chap[i, ],
+      func = f,
+      gradient = grad_f,
+      alpha = alpha,
+      maxit = maxit
+    )
+    
+    # critère de convergence : distance au minimum
+    conv[i] <- (sqrt(sum((res$par - theta)^2)) < 1e-2)
+  }
+  close(pb)
+  
+  percconv[j] <- mean(conv)
+  cat(
+    "Pourcentage de convergence pour ε =",
+    eps[j], ":",
+    mean(conv) * 100, "%\n"
+  )
+}
+plot(eps,percconv,type="l",xlim=c(1e-12,1e-2),log="x", col="red", lwd=2, main="Convergence de l'algorithme selon Ɛ")
+```
+
+On remarque que la vitesse de convergence est extrêmement lente, comme prévu. Il faudrait un très grand nombre d'itérations pour montrer numériquement la convergence.
+
+## Performance de l'algorithme
+
+```{r}
+n <- 100
+taugpf <- numeric(n)
+
+pb = txtProgressBar(min = 0, max = n, style = 3)
+for (i in 1:n) {
+  setTxtProgressBar(pb, i)
+  ini <- runif(2, -2, 2)
+  
+  res <- meth_grad_pas_fixe(
+    x0 = ini,
+    func = f,
+    gradient = grad_f,
+    alpha = alpha,
+    maxit = 10000
+  )
+  
+  # Si l'algorithme n'a pas convergé
+  if (res$iterations >= 10000) {
+    taugpf[i] <- Inf
+  } else {
+    taugpf[i] <- res$iterations
+  }
+}
+close(pb)
+
+rhogpf <- taugpf / min(taugpf[taugpf != Inf])
+
+R <- floor(1.5 * max(taugpf[taugpf != Inf]))
+rhogpf[rhogpf > R] <- R
+
+fgpf <- function(x, N = n) {
+  ans <- numeric(length(x))
+  for (i in seq_along(x)) {
+    ans[i] <- sum(rhogpf <= x[i]) / N
+  }
+  ans
+}
+```
+
+```{r}
+x <- seq(1, R*1.1, length.out = 10000)
+y <- fgpf(x)
+plot(x, y, 
+     xlim = c(1,R*1.1), 
+     ylim = c(0,1.2), 
+     ylab = "Perf", 
+     xlab = expression(pi), 
+     lwd=2, type = "s", 
+     main="Performance de la méthode du gradient à pas fixe")
+lines(x, rep(1,length(x)), lwd=1, type = "s", col="red")
+abline(v=max(R), col="red", lty="dashed")
+```
+
+---
+
+# Exercice 3.
+
+Appliquer la méthode de Newton-Raphson à la minimisation de la fonction de Rosenbrock sous R, et comparer le nombre d’itérations requises pour converger avec le nombre d’itérations requises par l’algorithme de la plus grande pente, en partant des mêmes conditions initiales et pour le même critère d’arrêt. L’algorithme devra être programmé.
+
+## Recherche du minimum
+
+```{r}
+f <- function(theta){
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  100 * (theta2 - theta1^2)^2 + (1 - theta1)^2
+}
+
+grad_f <- function(theta){
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  c(
+    -400 * theta1 * (theta2 - theta1^2) - 2 * (1 - theta1),
+     200 * (theta2 - theta1^2)
+  )
+}
+
+hess_f <- function(theta) {
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  matrix(
+    c(
+      1200*theta1^2 - 400*theta2 + 2,  -400*theta1,
+      -400*theta1,                200
+    ),
+    nrow = 2
+  )
+}
+
+newton_raphson <- function(x0, eps = 1e-4, maxit = 10000) {
+  x_i <- x0
+  i <- 0
+  
+  while (i < maxit) {
+    g_i <- grad_f(x_i)
+    if (sqrt(sum(g_i^2)) <= eps) break
+    
+    H_i <- hess_f(x_i)
+    d_i <- solve(H_i, g_i)   # H^{-1} * gradient
+    x_i <- x_i - d_i
+    
+    i <- i + 1
+  }
+  
+  list(par = x_i, value = f(x_i), iterations = i)
+}
+
+```
+
+```{r}
+theta <- c(-1.2,1)
+res <- newton_raphson(theta, eps = 1e-4, maxit = 10000)
+res
+
+
+theta <- c(1,1)
+
+# Résultat théorique
+f(theta)
+
+# Résultat obtenu par Nelder-Mead
+f(res$par)
+```
+
+

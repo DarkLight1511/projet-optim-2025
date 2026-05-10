@@ -1,0 +1,434 @@
+---
+output:
+  pdf_document: 
+    latex_engine: xelatex
+  html_notebook: default
+  html_document:
+    df_print: paged
+---
+
+---
+
+# Exercice 10
+
+On s’intéresse à l’estimation des **cinq paramètres** du mélange de deux lois normales univariées.
+
+La densité du mélange est donnée par :
+
+\[
+f(x)=pf_1(x)+(1-p)f_2(x)
+\]
+
+avec :
+
+\[
+f_i(x)=\frac{1}{\sqrt{2\pi}\sigma_i}
+\exp\left(
+-\frac{(x-\mu_i)^2}{2\sigma_i^2}
+\right),
+\quad i=1,2
+\]
+
+où :
+
+- \(p\) est la proportion du premier groupe,
+- \(\mu_1,\mu_2\) sont les moyennes,
+- \(\sigma_1^2,\sigma_2^2\) sont les variances.
+
+---
+
+## Log-vraisemblance
+
+Étant donné un échantillon \(x_1,\dots,x_n\), la log-vraisemblance est :
+
+\[
+\ell(\mu_1,\mu_2,\sigma_1,\sigma_2,p)
+=
+\sum_{i=1}^{n}
+\log\left(
+pf_1(x_i)+(1-p)f_2(x_i)
+\right)
+\]
+
+En annulant les dérivées, on obtient :
+
+\[
+\hat p=
+\frac1n\sum_i \hat P(C_1|x_i)
+\]
+
+\[
+\hat\mu_j=
+\frac{\sum_i \hat P(C_j|x_i)x_i}
+{\sum_i \hat P(C_j|x_i)}
+\quad (j=1,2)
+\]
+
+\[
+\hat\sigma_j^2=
+\frac{\sum_i \hat P(C_j|x_i)(x_i-\hat\mu_j)^2}
+{\sum_i \hat P(C_j|x_i)}
+\quad (j=1,2)
+\]
+
+où :
+
+\[
+\hat P(C_1|x_i)=
+\hat p\frac{f_1(x_i)}{f(x_i)}
+\]
+
+et :
+
+\[
+\hat P(C_2|x_i)=1-\hat P(C_1|x_i)
+\]
+
+Ces quantités représentent les **probabilités a posteriori** d’appartenance aux deux composantes du mélange.
+
+---
+
+## Algorithme EM
+
+Comme dans l’exercice précédent, on utilise l’algorithme **EM**.
+
+### Étape 1 : E-step
+
+Étant données les valeurs courantes de :
+
+\[
+p,\mu_1,\mu_2,\sigma_1,\sigma_2
+\]
+
+calculer :
+
+\[
+\hat P(C_1|x_i),\quad \hat P(C_2|x_i)
+\]
+
+---
+
+### Étape 2 : M-step
+
+Mettre à jour :
+
+\[
+p,\mu_1,\mu_2,\sigma_1^2,\sigma_2^2
+\]
+
+en injectant les probabilités a posteriori dans les formules précédentes.
+
+---
+
+### Étape 3
+
+Répéter jusqu’à convergence.
+
+Le critère de convergence retenu est :
+
+\[
+\|\theta^{(k+1)}-\theta^{(k)}\|<10^{-4}
+\]
+
+où \(\theta\) désigne le vecteur des paramètres.
+
+---
+
+## Génération des données
+
+Générer **50 observations** selon le mélange :
+
+\[
+f(x)=pf_1(x)+(1-p)f_2(x)
+\]
+
+avec :
+
+\[
+p=0.4,\quad \mu_1=0,\quad \mu_2=3
+\]
+
+\[
+\sigma_1^2=0.5,\quad \sigma_2^2=1
+\]
+
+---
+
+## Valeurs initiales
+
+Initialiser l’algorithme avec :
+
+\[
+p_0=0.2
+\]
+
+\[
+\mu_1^{(0)}=1,\quad \mu_2^{(0)}=2
+\]
+
+\[
+(\sigma_1^{(0)})^2=1,\quad (\sigma_2^{(0)})^2=0.5
+\]
+
+---
+
+## Représentation graphique
+
+Représenter sur un même graphique :
+
+- la **densité réelle**
+- la **densité estimée**
+
+---
+
+## Comparaison avec d’autres méthodes
+
+Résoudre également le problème à l’aide des algorithmes :
+
+- **simplexe de Nelder-Mead**
+- **quasi-Newton BFGS**
+- **gradients conjugués**
+
+avec évaluation du gradient et de la hessienne par **différences finies**, à l’aide de la fonction *optim()*
+Comparer les résultats obtenus avec ceux obtenus par l’algorithme EM.
+
+
+```{r}
+# ─── Données et initialisation ───────────────────────────────────────────────
+set.seed(50)
+n <- 50
+p_true <- 0.4
+mu1_true <- 0
+mu2_true <- 3
+s1_true <- sqrt(0.5)
+s2_true <- 1
+comp = rbinom(n, 1, 1 - p_true)
+x <-  ifelse(comp == 0, rnorm(n, mu1_true, s1_true), rnorm(n, mu2_true, s2_true))
+p <- 0.2
+mu1 <- 1
+mu2 <- 2
+s1_sq <- 1
+s2_sq <- 0.5
+epsilon <- 1e-4
+diff <- 1
+
+# ─── Boucle EM ──────────────────────────────────────────────────────────────
+traj_params <- matrix(c(p, mu1, mu2, s1_sq, s2_sq), nrow = 1)
+colnames(traj_params) <- c("p", "mu1", "mu2", "s1_sq", "s2_sq")
+traj_diff <- numeric(0)
+iter <- 0
+while(diff > epsilon) {
+  params_old <- c(p, mu1, mu2, s1_sq, s2_sq)
+  
+  # Étape E :
+  f1 <- dnorm(x, mu1, sqrt(s1_sq))
+  f2 <- dnorm(x, mu2, sqrt(s2_sq))
+  f <- p * f1 + (1 - p) * f2
+  post1 <- (p * f1) / f
+  post2 <- 1 - post1
+
+  # Étape M :
+  n1 <- sum(post1)
+  n2 <- sum(post2)
+  p <- n1 / n
+  mu1 <- sum(post1 * x) / n1
+  mu2 <- sum(post2 * x) / n2
+  s1_sq <- sum(post1 * (x - mu1)^2) / n1
+  s2_sq <- sum(post2 * (x - mu2)^2) / n2
+  params_new <- c(p, mu1, mu2, s1_sq, s2_sq)
+  diff <- sqrt(sum((params_new - params_old)^2))
+  
+  traj_params <- rbind(traj_params, params_new)
+  traj_diff   <- c(traj_diff, diff)
+  iter        <- iter + 1
+}
+
+# ─── Visualisation ───────────────────────────────────────────────────────────
+hist(x, prob = TRUE, col = "lightgrey", main = "Densité réelle vs estimée", ylab="densité")
+curve(p_true*dnorm(x, mu1_true, s1_true) + (1-p_true)*dnorm(x, mu2_true, s2_true),
+add = TRUE, col = "blue", lwd = 2) # Réelle
+curve(p*dnorm(x, mu1, sqrt(s1_sq)) + (1-p)*dnorm(x, mu2, sqrt(s2_sq)),
+add = TRUE, col = "red", lty = 2, lwd = 2) # Estimée
+legend("topright", legend = c("Réelle", "EM"), col = c("blue", "red"), lty = 1:2)
+```
+
+L'échantillon de $n=50$ observations est généré d'un mélange à deux composantes normales séparées de $|\mu_2-\mu_1|= 3$ unités. Cette séparation rend les composantes identifiables: les deux populations se chevauchent peu et l'EM devrait converger sans ambiguïté vers le maximum global. On peut voir ça sur le graphique des densités où il y a deux pics distincts.
+Cependant avec $n=50$ observations, on peut observer de la variance dans les estimations. Avec $n$ plus grand, on devrait pouvoir réduire cela.
+La superposition des deux courbes sur l'histogramme illustre la qualité de l'ajustement : la densité estimée (rouge, pointillée) et la densité vraie (bleue, pleine) suivent la même tendance, avec de légers écarts possible sur les queues dû à la taille de l'échantillon. Ce graphique confirme visuellement que l'EM a correctement séparé les deux composantes.
+
+```{r}
+par(mar = c(5, 4, 4, 8))
+matplot(0:iter, traj_params, type = "l", lwd = 2,
+        col = c("blue", "red", "green", "gold", "darkorange"),
+        lty = 1, xlab = "Itération", ylab = "Valeur",
+        main = "Convergence des paramètres (EM)")
+legend("topright", colnames(traj_params),inset = c(-0.25, 0),
+       col = c("blue", "red", "green", "gold", "darkorange"),
+       lwd = 2, cex = 0.8, xpd = TRUE, bty = "n")
+
+plot(1:iter, traj_diff, type = "b", lwd = 2, col = "purple",
+     log = "y", xlab = "Itération",
+     ylab = "Distance euclidienne (log)",
+     main = "Vitesse de convergence (EM)")
+```
+
+Si on fixe notre critère de convergence à $|param_{est}-param_{réel}|<10^{-2}$, alors l'EM converge en à peu près 10 d'itérations depuis l'initialisation. La convergence semble linéaire à partir de là, ce qui montre la propriété de l'EM, dont la vitesse est gouvernée par la fraction d'information manquante. Plus les composantes se chevauchent, plus l'information manquante est grande et plus la convergence est lente.
+
+
+
+```{r}
+# ─── Fonctions ───────────────────────────────────────────────────────────────
+
+# La log-vraisemblance négative pour optim()
+# Renvoie Inf si (p dans [0,1], variances > 0) n'est pas vrai
+neg_log_lik <- function(theta, x) {
+  p <- theta[1]
+  mu1 <- theta[2]
+  mu2 <- theta[3]
+  s1_sq <- theta[4]
+  s2_sq <- theta[5]
+  
+  if(p < 0 || p > 1 || s1_sq <= 1e-6 || s2_sq <= 1e-6) return(Inf)
+  
+  f1 <- dnorm(x, mean = mu1, sd = sqrt(s1_sq))
+  f2 <- dnorm(x, mean = mu2, sd = sqrt(s2_sq))
+  densite <- p * f1 + (1 - p) * f2
+  
+  if(any(densite <= 0)) return(Inf)
+  
+  return(-sum(log(densite)))
+}
+# EM
+run_em <- function(start_par, x, maxit=1000, epsilon=1e-4) {
+  p <- start_par[1]
+  mu1 <- start_par[2]
+  mu2 <- start_par[3]
+  s1_sq <- start_par[4]
+  s2_sq <- start_par[5]
+  
+  for(i in 1:maxit) {
+    
+    # Etape E
+    f1 <- dnorm(x, mu1, sqrt(s1_sq))
+    f2 <- dnorm(x, mu2, sqrt(s2_sq))
+    num <- p * f1
+    den <- num + (1 - p) * f2
+    den[den == 0] <- 1e-10
+    post1 <- num / den
+    post2 <- 1 - post1
+    
+    # Etape M
+    n1 <- sum(post1)
+    n2 <- sum(post2)
+    if(n1 < 1e-6 || n2 < 1e-6) return(list(counts = maxit, val = Inf))
+    
+    p_new <- n1 / length(x)
+    mu1_new <- sum(post1 * x) / n1
+    mu2_new <- sum(post2 * x) / n2
+    s1_sq_new <- sum(post1 * (x - mu1)^2) / n1
+    s2_sq_new <- sum(post2 * (x - mu2)^2) / n2
+    
+    # Condition d'arrêt
+    par_new <- c(p_new, mu1_new, mu2_new, s1_sq_new, s2_sq_new)
+    par_old <- c(p, mu1, mu2, s1_sq, s2_sq)
+    
+    if(sqrt(sum((par_new - par_old)^2)) < epsilon) {
+      return(list(counts = i))
+    }
+    p <- p_new; mu1 = mu1_new; mu2 = mu2_new; s1_sq = s1_sq_new; s2_sq = s2_sq_new
+  }
+  return(list(counts = maxit))
+}
+```
+
+```{r}
+# ─── Simulation et performance ───────────────────────────────────────────────
+
+N_sim <- 50
+res_em <- numeric(N_sim)
+res_bfgs <- numeric(N_sim)
+res_cg <- numeric(N_sim)
+res_nm <- numeric(N_sim)
+ctrl <- list(maxit = 1000)
+
+for(i in 1:N_sim) {
+  # On part d'un point de départ valide
+  valid <- FALSE
+  while(!valid) {
+    s_p <- runif(1, 0.2, 0.8)
+    s_mu <- runif(2, min(x), max(x))
+    s_sig <- runif(2, 0.5, 2)
+    start_vec <- c(s_p, s_mu, s_sig)
+    if(neg_log_lik(start_vec, x) < Inf) valid = TRUE
+  }
+  
+  # 1. EM
+  res_em[i] <- run_em(start_vec, x)$counts
+  # 2. Nelder-Mead
+  try_nm <- try(optim(start_vec, neg_log_lik, x=x, 
+                      method="Nelder-Mead", control=ctrl), silent=TRUE)
+  res_nm[i] <- ifelse(inherits(try_nm, "try-error") 
+                      || try_nm$convergence != 0, Inf, try_nm$counts[1])
+  # 3. BFGS
+  try_bfgs <- try(optim(start_vec, neg_log_lik, x=x, 
+                        method="BFGS", control=ctrl), silent=TRUE)
+  res_bfgs[i] <- ifelse(inherits(try_bfgs, "try-error") 
+                        || try_bfgs$convergence != 0, Inf, try_bfgs$counts[1])
+  # 4. CG
+  try_cg <- try(optim(start_vec, neg_log_lik, x=x, 
+                      method="CG", control=ctrl), silent=TRUE)
+  res_cg[i] <- ifelse(inherits(try_cg, "try-error") 
+                      || try_cg$convergence != 0, Inf, try_cg$counts[1])
+}
+```
+
+```{r}
+tracer_profil_performance <- function(s_em, s_nm, s_bfgs, s_cg) {
+  min_perf <- pmin(s_em, s_nm, s_bfgs, s_cg, na.rm = TRUE)
+  
+  r_em <- s_em / min_perf
+  r_nm <- s_nm / min_perf
+  r_bfgs <- s_bfgs / min_perf
+  r_cg <- s_cg / min_perf
+  r_em[is.na(r_em)] <- Inf; r_nm[is.na(r_nm)] = Inf
+  r_bfgs[is.na(r_bfgs)] <- Inf; r_cg[is.na(r_cg)] = Inf
+  
+  valeurs_finies <- c(r_em[is.finite(r_em)], r_nm[is.finite(r_nm)],
+                      r_bfgs[is.finite(r_bfgs)], r_cg[is.finite(r_cg)])
+  
+  R_max <- if(length(valeurs_finies) > 0) max(valeurs_finies) else 2
+  x_seq <- exp(seq(log(1), log(R_max), length.out = 1000))
+  calc_p <- function(tau, ratios) mean(ratios <= tau)
+  
+  plot(x_seq, sapply(x_seq, calc_p, ratios = r_em), type = "s", lwd = 3, col = "blue",
+       log = "x", xlim = c(1, R_max), ylim = c(0, 1),
+       xlab = "Ratio de performance tau (log)", ylab = "Probabilité de succès",
+       main = "Performance : EM vs Optimiseurs (Mélange Gaussien)")
+  lines(x_seq, sapply(x_seq, calc_p, ratios = r_bfgs), col = "red", lwd = 2)
+  lines(x_seq, sapply(x_seq, calc_p, ratios = r_nm), col = "gold", lwd = 2)
+  lines(x_seq, sapply(x_seq, calc_p, ratios = r_cg), col = "green", lwd = 2)
+  legend("bottomright", legend = c("EM", "BFGS", "Nelder-Mead", "CG"),
+  col = c("blue", "red", "gold", "green"), lty = c(1, 2, 4, 5), lwd = 2)
+  grid()
+}
+
+tracer_profil_performance(res_em, res_nm, res_bfgs, res_cg)
+```
+
+Le profil de performance compare les quatre méthodes sur 50 conditions initiales aléatoires valides tirées dans l'espace des paramètres. On peut observer plusieurs points:
+
+• Nelder-Mead présente une bonne robustesse, car il nécessite pas de calculer le gradient, mais un coût par problème nettement supérieur, visible par un seuil $R_{max}$ le plus à droite dans notre graphique.
+
+• CG quant à lui, sa courbe monte lentement et présente à terme la plus petite probabilité de succès. En effet, sans mémoire de la courbure et avec des directions conjuguées peinent à s'adapter à 5 paramètres corrélés, la méthode n'est donc pas optimale pour notre problème.
+
+• BFGS est une méthode robuste quand il converge, seulement, dans notre problème, les gradients numériques peuvent conduire BFGS vers des points selle ou des maxima locaux, réduisant sa robustesse par rapport au contexte des exercices 1–5. Elle reste néanmoins meilleure que CG tout le long, mais moins bon que Nelder-Mead à terme.
+
+• L'EM bénéficie d'un avantage structurel décisif sur ce problème : chaque itération nécessite aucun calcul de gradient ni de Hessienne, et la garantie d'ascension monotone de la vraisemblance lui confère de la robustesse face aux conditions initiales. Sa courbe atteint rapidement une probabilité de succès proche de $100\%$.
+
+Ainsi notre exercice illustre un principe général : l'EM est la méthode naturelle pour les modèles à données manquantes car il exploite directement la structure latente du problème, là où les optimiseurs génériques traitent la log-vraisemblance et se risquent à empirer les résultats.
+
+
+
+
+
+

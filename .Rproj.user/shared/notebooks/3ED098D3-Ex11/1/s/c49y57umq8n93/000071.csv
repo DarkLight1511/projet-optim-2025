@@ -1,0 +1,6 @@
+"0","# Ajustement Michaelis-Menten"
+"0","plot(donnees$x, donnees$y,"
+"0","     main = ""Ajustement Michaelis-Menten"","
+"0","     xlab = ""Concentration x"","
+"0","     ylab = ""Vitesse de réaction y"","
+"0","     pch = 16, col = ""black"")"

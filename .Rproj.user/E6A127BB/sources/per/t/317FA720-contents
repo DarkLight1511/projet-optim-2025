@@ -1,0 +1,155 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+## Exercice 6:
+
+```{r}
+x <- c(1,2,3,4,5,6)
+fx <- c(1486, 694, 195, 37, 10, 1)
+
+n <- sum(fx)
+S <- sum(x*fx)
+
+theta0 <- S / n
+theta0
+```
+
+```{r}
+score <- function(theta) {
+  -n + S/theta - n * exp(-theta) / (1 - exp(-theta))
+}
+
+hessian <- function(theta) {
+  -S / theta^2 + n * exp(-theta) / (1 - exp(-theta))^2
+}
+```
+
+```{r}
+f <- function(x,theta){
+  theta^x * exp(-theta) / factorial(x) * (1 - exp(-theta))
+}
+
+loglik <- function(theta) {
+  -n*theta + S*log(theta) - sum(fx*log(factorial(x)))-n*log(1 - exp(-theta))
+}
+
+theta_grid <- seq(0.01, 7, length = 500)
+ll_vals <- sapply(theta_grid, loglik)
+
+opt <- optimize(loglik,lower=0.5,upper=1.5,maximum=TRUE)
+
+theta_hat <- opt$maximum
+
+theta_hat
+```
+
+```{r}
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta0), 
+     xlab = "x", ylab = expression(f(x,theta)),
+     main = "Expression de f",
+     type="l", lwd=2)
+
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+
+plot(theta_grid, ll_vals, type = "l", lwd = 2,
+     xlab = expression(theta),
+     ylab = expression(ell(theta)),
+     main = "Log-vraisemblance de la Poisson tronquée")
+
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+
+legend("bottomright",
+       legend = c(expression(hat(theta))),
+       col = "red", lty = 2, lwd = 2)
+
+score_vals <- sapply(theta_grid, score)
+
+plot(theta_grid, score_vals, type = "l", lwd = 2,
+     xlab = expression(theta),
+     ylab = expression(ell^"(theta)"),
+     main = "Fonction score")
+```
+```{r}
+newton_raphson <- function(theta0, tol = 1e-8, maxiter = 10000) {
+  theta <- theta0
+  trace <- theta
+  
+  for (i in 1:maxiter) {
+    theta_new <- theta - score(theta) / hessian(theta)
+    #trace <- c(trace, theta_new)
+    
+    if (abs(theta_new - theta) < tol) break
+    theta <- theta_new
+  }
+  return(theta_new)
+}
+est_theta <- newton_raphson(theta0 = theta)
+est_theta
+f(x,est_theta)
+```
+
+```{r}
+x0 <- runif(200,0.5,1.5)
+dt <- matrix(rep(NA,400),ncol=2)
+
+for (i in 1:200) {
+  t0 <- Sys.time()
+  theta <- newton_raphson(x0[i])
+  t1 <- Sys.time()
+  dt[i,1] <- t1-t0
+  t0 <- Sys.time()
+  theta <- optimize(loglik,lower=x0[i]-0.8,upper=x0[i]+0.8,maximum=TRUE)$maximum
+  t1 <- Sys.time()
+  dt[i,2] <- t1-t0
+}
+
+tau <- min(dt)
+rho <- dt/tau
+
+R <- 1.5*max(rho)
+p <- seq(1,1.2*R,length.out=500)
+
+pr1 <- function(x) {
+  k <- length(x)
+  ans <- rep(NA,k)
+  for (j in 1:k) {
+    ans[j] <- mean(rho[,1]<=x[j])
+}
+return(ans)
+}
+
+pr2 <- function(x) {
+  k <- length(x)
+  ans <- rep(NA,k)
+  for (j in 1:k) {
+    ans[j] <- mean(rho[,2]<=x[j])
+}
+return(ans)
+}
+
+
+curve(pr1,xlim=c(1,1.2*R))
+curve(pr2,xlim=c(1,1.2*R),add=TRUE,col="blue")
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 

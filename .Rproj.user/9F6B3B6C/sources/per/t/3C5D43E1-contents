@@ -1,0 +1,106 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+## Exercice 8:
+
+```{r}
+n <- 100
+alpha <- 5
+sigma <- 1
+p <- 6
+
+x <- rgamma(n, shape = p, scale = sigma) + alpha
+xmin <- min(x)
+```
+
+```{r}
+param_transform <- function(theta){
+  w <- theta[1]
+  u <- theta[2]
+  v <- theta[3]
+  
+  alpha <- xmin - w^2
+  sigma <- u^2
+  p <- 2 + v^2
+  
+  return(list(alpha = alpha, sigma = sigma, p = p))
+}
+```
+
+```{r}
+neg_loglik <- function(theta, x){
+  par <- param_transform(theta)
+  alpha <- par$alpha
+  sigma <- par$sigma
+  p <- par$p
+  
+  if (sigma <= 0 || p <= 2 || any(x <= alpha)) return(Inf)
+  
+  n <- length(x)
+  
+  ll <- -n*p*log(sigma) -
+        n*lgamma(p) +
+        (p-1)*sum(log(x - alpha)) -
+        sum((x - alpha)/sigma)
+  
+  return(-ll)
+}
+```
+
+```{r}
+theta0 <- c(w = 0.01, u = 2, v = 1)
+
+res_nm <- optim(
+  par = theta0,
+  fn = neg_loglik,
+  x = x,
+  method = "Nelder-Mead",
+  control = list(reltol = 1e-8)
+)
+
+res_nm
+```
+
+```{r}
+alpha <- 5
+sigma <- 1
+p <- 6
+n <- 500
+
+x <- rgamma(n, shape = p, scale = sigma) + alpha
+
+summary(x)
+min(x)
+
+```
+
+
+```{r}
+est <- param_transform(res_nm$par)
+
+est
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

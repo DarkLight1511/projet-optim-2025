@@ -1,0 +1,6 @@
+"0","# Analyse des résidus (Levenberg-Marquardt)"
+"0","plot(fitted(fit_lm), residuals(fit_lm),"
+"0","     main  = ""Résidus vs Valeurs ajustées (LM)"","
+"0","     xlab  = ""Valeurs ajustées ŷ"","
+"0","     ylab  = ""Résidus"","
+"0","     pch   = 16, col = ""red"")"

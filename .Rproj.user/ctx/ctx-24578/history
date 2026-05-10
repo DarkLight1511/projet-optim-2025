@@ -1,0 +1,512 @@
+main = "Log-vraisemblance de la Poisson tronquée")
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+legend("bottomright",
+legend = c(expression(hat(theta))),
+col = "red", lty = 2, lwd = 2)
+lines(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f", col ="blue",
+type="l", lwd=2)
+loglik <- function(theta) {
+-n*theta + S*log(theta) - sum(fx*log(factorial(x)))-n*log(1 - exp(-theta))
+}
+theta_grid <- seq(0.01, 7, length = 500)
+ll_vals <- sapply(theta_grid, loglik)
+opt <- optimize(loglik,lower=0.5,upper=1.5,maximum=TRUE)
+theta_hat <- opt$maximum  # résultat optimize
+theta_hat
+plot(theta_grid, ll_vals, type = "l", lwd = 2,
+xlab = expression(theta),
+ylab = expression(ell(theta)),
+main = "Log-vraisemblance de la Poisson tronquée")
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+legend("bottomright",
+legend = c(expression(hat(theta))),
+col = "red", lty = 2, lwd = 2)
+lines(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+#xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f", col ="blue",
+type="l", lwd=2)
+loglik <- function(theta) {
+-n*theta + S*log(theta) - sum(fx*log(factorial(x)))-n*log(1 - exp(-theta))
+}
+theta_grid <- seq(0.01, 7, length = 500)
+ll_vals <- sapply(theta_grid, loglik)
+opt <- optimize(loglik,lower=0.5,upper=1.5,maximum=TRUE)
+theta_hat <- opt$maximum  # résultat optimize
+theta_hat
+plot(theta_grid, ll_vals, type = "l", lwd = 2,
+xlab = expression(theta),
+ylab = expression(ell(theta)),
+main = "Log-vraisemblance de la Poisson tronquée")
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+legend("bottomright",
+legend = c(expression(hat(theta))),
+col = "red", lty = 2, lwd = 2)
+f <- function(x,theta){
+theta^x * exp(-theta) / factorial(x) * (1 - exp(-theta))
+}
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f", col ="blue",
+type="l", lwd=2)
+f <- function(x,theta){
+theta^x * exp(-theta) / factorial(x) * (1 - exp(-theta))
+}
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f", col ="red",
+type="l", lwd=2)
+x <- c(1,2,3,4,5,6)
+fx <- c(1486, 694, 195, 37, 10, 1)
+n <- sum(fx)
+S <- sum(x*fx)
+theta0 <- S / n
+theta0
+score <- function(theta) {
+-n + S/theta - n * exp(-theta) / (1 - exp(-theta))
+}
+hessian <- function(theta) {
+-S / theta^2 + n * exp(-theta) / (1 - exp(-theta))^2
+}
+f <- function(x,theta){
+theta^x * exp(-theta) / factorial(x) * (1 - exp(-theta))
+}
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f", col ="red",
+type="l", lwd=2)
+loglik <- function(theta) {
+-n*theta + S*log(theta) - sum(fx*log(factorial(x)))-n*log(1 - exp(-theta))
+}
+theta_grid <- seq(0.01, 7, length = 500)
+ll_vals <- sapply(theta_grid, loglik)
+opt <- optimize(loglik,lower=0.5,upper=1.5,maximum=TRUE)
+theta_hat <- opt$maximum  # résultat optimize
+theta_hat
+plot(theta_grid, ll_vals, type = "l", lwd = 2,
+xlab = expression(theta),
+ylab = expression(ell(theta)),
+main = "Log-vraisemblance de la Poisson tronquée")
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+legend("bottomright",
+legend = c(expression(hat(theta))),
+col = "red", lty = 2, lwd = 2)
+score_vals <- sapply(theta_grid, score)
+plot(theta_grid, score_vals, type = "l", lwd = 2,
+xlab = expression(theta),
+ylab = expression(ell^"(theta)"),
+main = "Fonction score")
+#abline(h = 0, col = "darkgray", lty = 2)
+#abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+f <- function(x,theta){
+theta^x * exp(-theta) / factorial(x) * (1 - exp(-theta))
+}
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f",
+type="l", lwd=2)
+f <- function(x,theta){
+theta^x * exp(-theta) / factorial(x) * (1 - exp(-theta))
+}
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f",
+type="l", lwd=2)
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+score <- function(theta) {
+-n + S/theta - n * exp(-theta) / (1 - exp(-theta))
+}
+hessian <- function(theta) {
+-S / theta^2 + n * exp(-theta) / (1 - exp(-theta))^2
+}
+f <- function(x,theta){
+theta^x * exp(-theta) / factorial(x) * (1 - exp(-theta))
+}
+loglik <- function(theta) {
+-n*theta + S*log(theta) - sum(fx*log(factorial(x)))-n*log(1 - exp(-theta))
+}
+theta_grid <- seq(0.01, 7, length = 500)
+ll_vals <- sapply(theta_grid, loglik)
+opt <- optimize(loglik,lower=0.5,upper=1.5,maximum=TRUE)
+theta_hat <- opt$maximum  # résultat optimize
+theta_hat
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f",
+type="l", lwd=2)
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+score <- function(theta) {
+-n + S/theta - n * exp(-theta) / (1 - exp(-theta))
+}
+hessian <- function(theta) {
+-S / theta^2 + n * exp(-theta) / (1 - exp(-theta))^2
+}
+score <- function(theta) {
+-n + S/theta - n * exp(-theta) / (1 - exp(-theta))
+}
+hessian <- function(theta) {
+-S / theta^2 + n * exp(-theta) / (1 - exp(-theta))^2
+}
+f <- function(x,theta){
+theta^x * exp(-theta) / factorial(x) * (1 - exp(-theta))
+}
+loglik <- function(theta) {
+-n*theta + S*log(theta) - sum(fx*log(factorial(x)))-n*log(1 - exp(-theta))
+}
+f <- function(x,theta){
+theta^x * exp(-theta) / factorial(x) * (1 - exp(-theta))
+}
+loglik <- function(theta) {
+-n*theta + S*log(theta) - sum(fx*log(factorial(x)))-n*log(1 - exp(-theta))
+}
+theta_grid <- seq(0.01, 7, length = 500)
+ll_vals <- sapply(theta_grid, loglik)
+opt <- optimize(loglik,lower=0.5,upper=1.5,maximum=TRUE)
+theta_hat <- opt$maximum  # résultat optimize
+theta_hat
+score <- function(theta) {
+-n + S/theta - n * exp(-theta) / (1 - exp(-theta))
+}
+hessian <- function(theta) {
+-S / theta^2 + n * exp(-theta) / (1 - exp(-theta))^2
+}
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f",
+type="l", lwd=2)
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+plot(theta_grid, ll_vals, type = "l", lwd = 2,
+xlab = expression(theta),
+ylab = expression(ell(theta)),
+main = "Log-vraisemblance de la Poisson tronquée")
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+legend("bottomright",
+legend = c(expression(hat(theta))),
+col = "red", lty = 2, lwd = 2)
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta_hat),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f",
+type="l", lwd=2)
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+plot(theta_grid, ll_vals, type = "l", lwd = 2,
+xlab = expression(theta),
+ylab = expression(ell(theta)),
+main = "Log-vraisemblance de la Poisson tronquée")
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+legend("bottomright",
+legend = c(expression(hat(theta))),
+col = "red", lty = 2, lwd = 2)
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f",
+type="l", lwd=2)
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+plot(theta_grid, ll_vals, type = "l", lwd = 2,
+xlab = expression(theta),
+ylab = expression(ell(theta)),
+main = "Log-vraisemblance de la Poisson tronquée")
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+legend("bottomright",
+legend = c(expression(hat(theta))),
+col = "red", lty = 2, lwd = 2)
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f",
+type="l", lwd=2)
+abline(v = theta0, col = "red", lwd = 2, lty = 2)
+points(theta0, loglik(theta0), col = "red", pch = 19)
+plot(theta_grid, ll_vals, type = "l", lwd = 2,
+xlab = expression(theta),
+ylab = expression(ell(theta)),
+main = "Log-vraisemblance de la Poisson tronquée")
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+legend("bottomright",
+legend = c(expression(hat(theta))),
+col = "red", lty = 2, lwd = 2)
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f",
+type="l", lwd=2)
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+plot(theta_grid, ll_vals, type = "l", lwd = 2,
+xlab = expression(theta),
+ylab = expression(ell(theta)),
+main = "Log-vraisemblance de la Poisson tronquée")
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+legend("bottomright",
+legend = c(expression(hat(theta))),
+col = "red", lty = 2, lwd = 2)
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f",
+type="l", lwd=2)
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+plot(theta_grid, ll_vals, type = "l", lwd = 2,
+xlab = expression(theta),
+ylab = expression(ell(theta)),
+main = "Log-vraisemblance de la Poisson tronquée")
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+legend("bottomright",
+legend = c(expression(hat(theta))),
+col = "red", lty = 2, lwd = 2)
+score_vals <- sapply(theta_grid, score)
+plot(theta_grid, score_vals, type = "l", lwd = 2,
+xlab = expression(theta),
+ylab = expression(ell^"(theta)"),
+main = "Fonction score")
+x <- c(1,2,3,4,5,6)
+fx <- c(1486, 694, 195, 37, 10, 1)
+n <- sum(fx)
+S <- sum(x*fx)
+theta0 <- S / n
+theta0
+score <- function(theta) {
+-n + S/theta - n * exp(-theta) / (1 - exp(-theta))
+}
+hessian <- function(theta) {
+-S / theta^2 + n * exp(-theta) / (1 - exp(-theta))^2
+}
+f <- function(x,theta){
+theta^x * exp(-theta) / factorial(x) * (1 - exp(-theta))
+}
+loglik <- function(theta) {
+-n*theta + S*log(theta) - sum(fx*log(factorial(x)))-n*log(1 - exp(-theta))
+}
+theta_grid <- seq(0.01, 7, length = 500)
+ll_vals <- sapply(theta_grid, loglik)
+opt <- optimize(loglik,lower=0.5,upper=1.5,maximum=TRUE)
+theta_hat <- opt$maximum
+theta_hat
+plot(seq(0,6,0.01), f(seq(0,6,0.01), theta0),
+xlab = "x", ylab = expression(f(x,theta)),
+main = "Expression de f",
+type="l", lwd=2)
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+plot(theta_grid, ll_vals, type = "l", lwd = 2,
+xlab = expression(theta),
+ylab = expression(ell(theta)),
+main = "Log-vraisemblance de la Poisson tronquée")
+abline(v = theta_hat, col = "red", lwd = 2, lty = 2)
+points(theta_hat, loglik(theta_hat), col = "red", pch = 19)
+legend("bottomright",
+legend = c(expression(hat(theta))),
+col = "red", lty = 2, lwd = 2)
+score_vals <- sapply(theta_grid, score)
+plot(theta_grid, score_vals, type = "l", lwd = 2,
+xlab = expression(theta),
+ylab = expression(ell^"(theta)"),
+main = "Fonction score")
+newton_raphson(theta0 = theta, x = x)
+newton_raphson <- function(theta0, tol = 1e-8, maxiter = 10000) {
+theta <- theta0
+trace <- theta
+for (i in 1:maxiter) {
+theta_new <- theta - score(theta) / hessian(theta)
+#trace <- c(trace, theta_new)
+if (abs(theta_new - theta) < tol) break
+theta <- theta_new
+}
+return(theta_new)
+}
+newton_raphson(theta0 = theta, x = x)
+newton_raphson(theta0 = theta)
+est_theta <- newton_raphson(theta0 = theta, x = x)$theta
+newton_raphson(theta0 = theta)
+est_theta <- newton_raphson(theta0 = theta)$theta
+est_theta <- newton_raphson(theta0 = theta)
+f(x,est_theta)
+est_theta <- newton_raphson(theta0 = theta)
+est_theta
+f(x,est_theta)
+plot(trace_theta, type = "b", pch = 19,
+xlab = "Itération",
+ylab = expression(theta),
+main = "Convergence de Newton–Raphson")
+newton_raphson <- function(theta0, tol = 1e-8, maxiter = 10000) {
+theta <- theta0
+trace <- theta
+for (i in 1:maxiter) {
+theta_new <- theta - score(theta) / hessian(theta)
+#trace <- c(trace, theta_new)
+if (abs(theta_new - theta) < tol) break
+theta <- theta_new
+}
+return(theta_new)
+}
+trace_theta <- newton_trace(theta0)
+newton_raphson <- function(theta0, tol = 1e-8, maxiter = 10000) {
+theta <- theta0
+trace <- theta
+for (i in 1:maxiter) {
+theta_new <- theta - score(theta) / hessian(theta)
+#trace <- c(trace, theta_new)
+if (abs(theta_new - theta) < tol) break
+theta <- theta_new
+}
+return(theta_new)
+}
+trace_theta <- newton_raphson(theta0)
+trace_theta
+newton_raphson <- function(theta0, tol = 1e-8, maxiter = 10000) {
+theta <- theta0
+trace <- theta
+for (i in 1:maxiter) {
+theta_new <- theta - score(theta) / hessian(theta)
+#trace <- c(trace, theta_new)
+if (abs(theta_new - theta) < tol) break
+theta <- theta_new
+}
+return(theta_new)
+}
+est_theta <- newton_raphson(theta0 = theta)
+est_theta
+f(x,est_theta)
+plot(est_theta, type = "b", pch = 19,
+xlab = "Itération",
+ylab = expression(theta),
+main = "Convergence de Newton–Raphson")
+abline(h = theta_hat, col = "red", lwd = 2, lty = 2)
+plot(est_theta, type = "b", pch = 19,
+xlab = "Itération",
+ylab = expression(theta),
+main = "Convergence de Newton–Raphson")
+abline(h = theta_hat, col = "red", lwd = 2, lty = 2)
+x0 <- runif(200,0.5,1.5)
+dt <- matrirep(NA,400),ncol=2)
+x0 <- runif(200,0.5,1.5)
+dt <- matrix(rep(NA,400),ncol=2)
+for (i in 1:200) {
+t0 <- Sys.time()
+theta <- newton_trace(x0[i])
+t1 <- Sys.time()
+dt[i,1] <- t1-t0
+t0 <- Sys.time()
+theta <- optimize(loglik,lower=x0[i]-0.8,upper=x0[i]+0.8,maximum=TRUE)$maximum
+t1 <- Sys.time()
+dt[i,2] <- t1-t0
+}
+x0 <- runif(200,0.5,1.5)
+dt <- matrix(rep(NA,400),ncol=2)
+for (i in 1:200) {
+t0 <- Sys.time()
+theta <- newton_raphson(x0[i])
+t1 <- Sys.time()
+dt[i,1] <- t1-t0
+t0 <- Sys.time()
+theta <- optimize(loglik,lower=x0[i]-0.8,upper=x0[i]+0.8,maximum=TRUE)$maximum
+t1 <- Sys.time()
+dt[i,2] <- t1-t0
+}
+tau <- min(dt)
+rho <- dt/tau
+R <- 1.5*max(rho)
+p <- seq(1,1.2*R,length.out=500)
+pr1 <- function(x) {
+k <- length(x)
+ans <- rep(NA,k)
+for (j in 1:k) {
+ans[j] <- mean(rho[,1]<=x[j])
+}
+return(ans)
+}
+pr2 <- function(x) {
+k <- length(x)
+ans <- rep(NA,k)
+for (j in 1:k) {
+ans[j] <- mean(rho[,2]<=x[j])
+}
+return(ans)
+}
+curve(pr1,xlim=c(1,1.2*R))
+curve(pr2,xlim=c(1,1.2*R),add=TRUE,col="blue")
+n <- 100
+alpha <- 5
+sigma <- 1
+p <- 6
+x <- rgamma(n, shape = p_true, scale = sigma_true) + alpha_true
+n <- 100
+alpha <- 5
+sigma <- 1
+p <- 6
+x <- rgamma(n, shape = p, scale = sigma) + alpha
+xmin <- min(x)
+n <- 100
+alpha <- 5
+sigma <- 1
+p <- 6
+x <- rgamma(n, shape = p, scale = sigma) + alpha
+xmin <- min(x)
+param_transform <- function(theta){
+w <- theta[1]
+u <- theta[2]
+v <- theta[3]
+alpha <- xmin - w^2
+sigma <- u^2
+p <- 2 + v^2
+return(list(alpha = alpha, sigma = sigma, p = p))
+}
+neg_loglik <- function(theta, x){
+par <- param_transform(theta)
+alpha <- par$alpha
+sigma <- par$sigma
+p <- par$p
+if (sigma <= 0 || p <= 2 || any(x <= alpha)) return(Inf)
+n <- length(x)
+ll <- -n*p*log(sigma) -
+n*lgamma(p) +
+(p-1)*sum(log(x - alpha)) -
+sum((x - alpha)/sigma)
+return(-ll)
+}
+neg_loglik <- function(theta, x){
+par <- param_transform(theta)
+alpha <- par$alpha
+sigma <- par$sigma
+p <- par$p
+if (sigma <= 0 || p <= 2 || any(x <= alpha)) return(Inf)
+n <- length(x)
+ll <- -n*p*log(sigma) -
+n*lgamma(p) +
+(p-1)*sum(log(x - alpha)) -
+sum((x - alpha)/sigma)
+return(-ll)
+}
+theta0 <- c(w = 0.1, u = 2, v = 1)
+res_nm <- optim(
+par = theta0,
+fn = neg_loglik,
+x = x,
+method = "Nelder-Mead",
+control = list(reltol = 1e-8)
+)
+res_nm
+est <- param_transform(res_nm$par)
+est
+alpha <- 5
+sigma <- 1
+p <- 6
+n <- 100
+x <- rgamma(n, shape = p, scale = sigma) + alpha
+summary(x)
+min(x)
+est <- param_transform(res_nm$par)
+est

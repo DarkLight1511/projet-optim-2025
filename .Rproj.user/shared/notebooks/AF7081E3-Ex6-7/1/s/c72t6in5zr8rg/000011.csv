@@ -1,0 +1,10 @@
+"0","cat(sprintf(""%-25s | %-15.8f | %-15.4f\n"", ""optimize()"",      theta_hat, loglik(theta_hat)))"
+"1","optimize()                | 0.89249659      | -2304.6586     
+"
+"0","cat(sprintf(""%-25s | %-15.8f | %-15.4f\n"", ""Newton-Raphson"",  theta_nr,  loglik(theta_nr)))"
+"1","Newton-Raphson            | 0.89249606      | -2304.6586     
+"
+"0","cat(sprintf(""\nDifférence : |θ̂_NR - θ̂_opt| = %.2e\n"", abs(theta_nr - theta_hat)))"
+"1","
+Différence : |θ̂_NR - θ̂_opt| = 5.31e-07
+"

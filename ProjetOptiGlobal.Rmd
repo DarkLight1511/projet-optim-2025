@@ -1,0 +1,3196 @@
+---
+title: "Projet Optimisation"
+author: 
+  - "Nguyen Chi Dat"
+  - "Gigoi Gwendal"
+output:
+  pdf_document: 
+    latex_engine: xelatex
+  html_notebook: default
+  html_document:
+    df_print: paged
+---
+
+```{r setup, include=FALSE}
+library(rgl)
+knitr::opts_chunk$set(echo = TRUE)
+options(rgl.useNULL = TRUE)
+rgl::setupKnitr(autoprint = TRUE)
+```
+
+---
+
+Nous allons traiter les exercices 1 à 5 ensemble. Ces exercices ont pour but de trouver une méthode efficace pour trouver le minimum de la fonction de Rosenbrock.
+
+Représentons la fonction de Rosenbrock par différents graphiques.
+
+Tout d'abord, on code la fonction de Rosenbrock:
+```{r}
+f <- function(x, y) {
+  100 * (y - x^2)^2 + (1 - x)^2
+}
+
+x <- seq(-2, 2, length = 150)
+y <- seq(-1, 3, length = 150)
+
+z <- outer(x, y, f)
+z_norm <- (z - min(z)) / (max(z) - min(z))
+```
+
+On représente son graphique 3D
+```{r rosenbrock-3d, fig.width=7, fig.height=5}
+# palette (du bleu au rouge)
+nbcol <- 100
+pal <- colorRampPalette(c("blue", "cyan", "yellow", "red"))(nbcol)
+cols <- pal[ cut(z_norm, breaks = nbcol, include.lowest = TRUE) ]
+
+persp3d(
+  x, y, z,
+  col = cols,
+  xlab = "theta_1",
+  ylab = "theta_2",
+  zlab = "f(theta_1, theta_2)"
+)
+```
+
+On représente les lignes de niveaux
+```{r}
+filled.contour(
+  x, y, z,
+  nlevels = 30,
+  color.palette = terrain.colors,
+  xlab = expression(theta[1]),
+  ylab = expression(theta[2]),
+  main = "Courbes de niveau de la fonction de Rosenbrock"
+)
+```
+
+```{r}
+contour(
+  x, y, z,
+  nlevels = 30,
+  xlab = expression(theta[1]),
+  ylab = expression(theta[2]),
+  main = "Courbes de niveau de la fonction de Rosenbrock"
+)
+
+# minimum théorique
+points(1, 1, pch = 19, col = "red")
+text(1, 1, "(1,1)", pos = 4, col = "red")
+
+```
+
+
+
+--- 
+
+# Exercice 1
+
+Afin d'illustrer l'utilisation de l'algorithme du simplexe de Nelder-Mead,  
+l'appliquer, sous R, à la détermination du minimum de la fonction de Rosenbrock :
+
+$$
+f(\theta_1, \theta_2) = 100(\theta_2 - \theta_1^2)^2 + (1 - \theta_1)^2
+$$
+
+avec $\varepsilon = 0.0001$.
+
+L'algorithme est accessible via la fonction R <code>optim()</code>.
+
+
+---
+
+
+### Recherche du minimum
+
+On cherche à trouver le minimum théorique de la fonction de Rosenbrock en utilisant l'algorithme du simplexe de Nelder-Mead. 
+On réécrit la fonction afin de simplifier les codes futurs.
+
+```{r}
+f <- function(theta){
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  100 * (theta2 - theta1^2)^2 + (1 - theta1)^2
+}
+
+eps <- 0.0001
+```
+
+```{r}
+theta <- c(-1.2,1)
+res <- optim(par = theta, fn = f, method = "Nelder-Mead", control = list(maxit = 10000))
+cat("=== Résultats Nelder-Mead ===\n")
+cat("Point estimé     : (", round(res$par[1], 6), ",", round(res$par[2], 6), ")\n")
+cat("f au minimum     :", res$value, "\n")
+cat("f théorique f(1,1):", f(c(1,1)), "\n")
+cat("Évaluations de f :", res$counts["function"], "\n")
+cat("Code convergence  :", res$convergence,
+    ifelse(res$convergence == 0, "(succès)", "(échec)"), "\n")
+
+```
+On en déduit que le minimum théorique est en (1,1) par le <code>par</code> qui nous est donné, avec une précision de l'ordre de $10^{-4}$
+
+### Évolution de la méthode sur le diagramme de contour
+
+```{r}
+theta <- c(-1.2,1)
+
+traj <- matrix(NA, nrow = 0, ncol = 2)
+
+f_trace <- function(theta) {
+  traj <<- rbind(traj, theta)
+  100 * (theta[2] - theta[1]^2)^2 + (1 - theta[1])^2
+}
+
+res <- optim(par = theta, fn = f_trace, method = "Nelder-Mead", control = list(maxit = 10000))
+
+contour(
+  x, y, z,
+  nlevels = 30,
+  xlab = expression(theta[1]),
+  ylab = expression(theta[2]),
+  main = "Évolution de Nelder–Mead sur la fonction de Rosenbrock"
+)
+
+# trajectoire
+lines(traj[,1], traj[,2], col = "blue", lwd = 2)
+points(traj[,1], traj[,2], pch = 20, col = "blue")
+
+# point initial
+points(theta[1], theta[2], pch = 19, col = "black")
+text(theta[1], theta[2], "départ", pos = 4)
+
+# minimum théorique
+points(1, 1, pch = 19, col = "red")
+text(1, 1, "(1,1)", pos = 4, col = "red")
+
+```
+
+On observe un chemin qui suit à peu près les autres lignes de niveaux. La trajectoire n'est cependant pas monotone. On observe des allers-retours qui illustrent les opérations du simplexe pour s'adapter à la courbure locale.
+
+
+### Tests de convergence
+
+A présent, on représente l'évolution de la probabilité de convergence de l'algorithme vers la solution en fonction du paramètre reltol de la fonction optim, pour des conditions initiales tirées uniformément dans le carré $[-2,2]\times[-2,2]$.
+
+```{r}
+theta <- c(1, 1)
+
+n <- 100
+theta_chap <- cbind(
+  runif(n, min = -2, max = 2),
+  runif(n, min = -2, max = 2)
+)
+
+eps <- c(1e-2, 1e-3, 1e-4, 1e-5, 1e-6,1e-7,1e-8,1e-9,1e-10,1e-11,1e-12)
+
+percconv <- rep(NA,length(eps))
+for (j in (1:length(eps))) {
+  conv <- logical(n)
+  
+  for (i in 1:n) {
+    res <- optim(
+      par = theta_chap[i, ],
+      fn = f,
+      method = "Nelder-Mead", 
+      control = list(maxit = 100000,reltol=eps[j])
+    )
+    
+    conv[i] <- (sqrt(sum((res$par - theta)^2)) < 1e-2)
+  }
+  percconv[j] <- mean(conv)
+  cat(paste("Pourcentage de convergence à \u03B5 =", eps[j], ":", mean(conv) * 100, "%\n"))
+  
+}
+plot(eps,percconv,type="b",xlim=c(1e-12,1e-2),log="x", col="red", lwd=2, main=expression(paste("Convergence de l'algorithme selon ", epsilon)))
+
+```
+
+Le graphique représente le taux de convergence empirique de Nelder-Mead vers un voisinage de $(1,1)$ en fonction du paramètre reltol. Le taux croît lorsque reltol diminue : un reltol grand arrête l'algorithme prématurément. À l'inverse, un reltol petit autorise l'algorithme à poursuivre ses itérations jusqu'à atteindre une précision suffisante. On constate un seuil critique autour de reltol vers 1e-07. Si on prend epsilon encore plus petit, alors la convergence est quasi-certaine.
+
+
+### Performance de l'algorithme
+
+On va mesurer la performance de l'algorithme, en calculant la probabilité de convergence selon le nombre d'itérations
+
+```{r}
+n <- 100
+taubnm <- NULL
+for (i in 1:n){
+  ini <- runif(2,-2,2)
+  nm <- optim(ini, f, method = "Nelder-Mead", control = list(maxit=10000))
+  if (nm$convergence != 0){
+    taubnm <- c(taubnm, Inf)
+  } else {
+    taubnm <- c(taubnm, sum(nm$counts[1]))
+  }
+}
+rhonm <- taubnm/pmin(taubnm)
+
+R <- floor(1.5*taubnm[taubnm!=Inf])
+rhonm[rhonm!=Inf] <- R
+
+fnm <- function(x, N=n){
+  ans <- rep(NA, length(x))
+  for (i in 1:length(x)){
+    ans[i] <- sum(rhonm <= x[i])/N
+  }
+  return(ans)
+}
+```
+
+```{r}
+X <- seq(1, max(R)*1.1, length.out = 10000)
+Y <- fnm(X)
+plot(X, Y, 
+     xlim = c(1,max(R)*1.1), 
+     ylim = c(0,1.2), 
+     ylab = "Probabilité de convergence", 
+     xlab = expression(pi), 
+     lwd=2, type = "s", 
+     main="Performance de l'algorithme de Nelder-Mead")
+lines(X, rep(1,length(X)), lwd=1, type = "s", col="red")
+abline(v=max(R), col="red", lty="dashed")
+```
+
+Le graphique mesure la proportion de problèmes sur un échantillon de 100 points de départ dans $[-2, 2] \times [-2, 2]$. Il représente la proportion de convergence pour un nombre d’itérations donné. Plus vite la courbe atteint 1, plus l'algorithme est robuste et efficace. Ainsi, on observe que Nelder-Mead est robuste pour ce problème: la courbe monte vers la valeur 1 en 300 à 500 itérations, signifiant que si on lui laisse suffisamment d’itérations, il parvient presque toujours à trouver le minimum depuis le carré de départ .
+
+---
+
+
+
+# Exercice 2
+
+Afin d'illustrer l'utilisation de l'algorithme de la plus grande pente, l'appliquer, sous R, à la fonction de Rosenbrock:
+
+$$
+f(\theta_1, \theta_2) = 100(\theta_2 - \theta_1^2)^2 + (1 - \theta_1)^2
+$$
+
+On constatera que la convergence est extrêmement lente. L'algorithme devra être programmé.
+
+
+---
+
+
+
+## Algorithme du gradient ou algorithme de la plus grande pente
+
+On se donne un point/itéré initial $x_0 \in E$ et un seuil de tolérance $\varepsilon > 0$. L'algorithme du gradient définit une suite d'itérés\
+$x_1, x_2, \ldots \in E$, jusqu'à ce qu'un test d'arrêt soit satisfait.
+
+Il passe de $x_k$ à $x_{k+1}$ par les étapes suivantes :
+
+1.  **Simulation** : calcul de $\nabla f(x_k)$.
+2.  **Test d'arrêt** : si $\lVert \nabla f(x_k) \rVert \le \varepsilon$, arrêt.
+3.  **Calcul du pas** $\alpha_k > 0$ par une règle de recherche linéaire sur $f$ en $x_k$ le long de la direction $-\nabla f(x_k)$.
+4.  **Nouvel itéré** :\
+    $$
+    x_{k+1} = x_k - \alpha_k \nabla f(x_k).
+    $$
+    
+```{r}
+f <- function(theta) {
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  res <- 100 * (theta2 - theta1^2)^2 + (1 - theta1)^2
+  return(res)
+}
+
+grad_f <- function(theta) {
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  
+  # Calcul de la dérivée partielle par rapport à theta1
+  der_theta1 <- -400 * theta1 * (theta2 - theta1^2) - 2 * (1 - theta1)
+  # Calcul de la dérivée partielle par rapport à theta2
+  der_theta2 <- 200 * (theta2 - theta1^2)
+  
+  return(c(der_theta1, der_theta2))
+}
+
+```
+
+
+Dans un premier temps on va prendre $\alpha_k$ un pas fixe. On utilise donc la méthode du gradient à pas fixe
+
+## Méthode du gradient à pas fixe
+
+### Recherche du minimum
+
+```{r}
+meth_grad_pas_fixe <- function(x0, func = f, gradient = grad_f, alpha = 1e-4, eps = 1e-4, maxit = 10000){
+  x_k <- x0
+  it <- 0
+  path <- matrix(x_k, nrow = 1)
+  while (it < maxit){
+    grad <- gradient(x_k)
+    
+    #print(sqrt(sum(grad^2)) <= eps)
+    #print(sqrt(sum(grad^2)))
+    #print(grad^2)
+    
+    if(is.na(sqrt(sum(grad^2)))) break
+    if(sqrt(sum(grad^2)) <= eps) break
+    x_k <- x_k - alpha * grad
+    path <- rbind(path, x_k)
+    it <- it + 1
+  }
+  list(par = x_k, value = func(x_k), iterations = it, path = path)
+}
+```
+
+```{r}
+# Point initial
+x0 <- c(-1.2, 1)
+alpha <- 1e-3
+
+res <- meth_grad_pas_fixe(x0, f, grad_f, alpha)
+cat("=== Gradient à pas fixe ===\n")
+cat("Point estimé   : (", round(res$par[1],6), ",", round(res$par[2],6), ")\n")
+cat("f au minimum   :", res$value, "\n")
+cat("f théorique    :", f(c(1,1)), "\n")
+cat("Itérations     :", res$iterations, "\n")
+cat("Code convergence  :", res$convergence,
+    ifelse(res$convergence == 0, "(succès)", "(échec)"), "\n")
+```
+
+Avec $\alpha = 10^{-3}$ et $\epsilon = 10^{-4}$, l'algorithme atteint un point proche de (1, 1) mais après le nombre maximal d'itérations. Le choix du pas fixe $\alpha$ est important.S'il est trop grand, l'algorithme diverge car le pas dépasse le bassin de contraction sur Rosenbrock. S'il est trop petit, la progression est infime à chaque itération. Avec $\alpha=10^{-3}$, on se trouve dans une zone acceptable mais loin de l'optimal.
+
+
+
+### Évolution de la méthode sur le diagramme de contour
+
+```{r}
+x <- seq(-2, 2, length.out = 200)
+y <- seq(-1, 3, length.out = 200)
+
+z <- outer(
+  x, y,
+  Vectorize(function(x1, x2)
+    100 * (x2 - x1^2)^2 + (1 - x1)^2)
+)
+
+x0 <- c(-1.2, 1)
+alpha <- 1e-3
+
+res <- meth_grad_pas_fixe(x0, f, grad_f, alpha)
+traj <- res$path
+```
+
+```{r}
+theta <- c(-1.2,1)
+
+contour(
+  x, y, z,
+  nlevels = 30,
+  xlab = expression(theta[1]),
+  ylab = expression(theta[2]),
+  main = "Évolution de la méthode du gradient à pas fixe \n sur la fonction de Rosenbrock"
+)
+
+# trajectoire
+lines(traj[,1], traj[,2], col = "blue", lwd = 2)
+points(traj[,1], traj[,2], pch = 20, col = "blue")
+
+# point initial
+points(theta[1], theta[2], pch = 19, col = "black")
+text(theta[1], theta[2], "départ", pos = 4)
+
+# minimum théorique
+points(1, 1, pch = 19, col = "red")
+text(1, 1, "(1,1)", pos = 4, col = "red")
+```
+
+Le diagramme de contour révèle le comportement en zigzag caractéristique de la descente de gradient sur Rosenbrock, illustrée ici par la soudaine épaississement du trait qui trace la fonction. La direction de la plus grande pente est presque perpendiculaire au couloir parabolique qui mène au minimum : à chaque itération, au lieu d'avancer le long de la vallée, l'algorithme oscille d'une paroi à l'autre. Avec un pas fixe, ces oscillations ont toutes la même amplitude, ce qui produit une trajectoire régulière. Les points sont uniformément espacés le long de la trajectoire, reflétant la rigidité du pas constant.
+
+
+
+### Tests de convergence
+
+```{r}
+theta <- c(1, 1)   # minimum théorique
+maxit <- 10000
+
+n <- 100
+theta_chap <- cbind(
+  runif(n, min = -2, max = 2),
+  runif(n, min = -2, max = 2)
+)
+
+eps <- c(1e-2, 1e-3, 1e-4, 1e-5, 1e-6,1e-7,1e-8,1e-9,1e-10,1e-11,1e-12)
+percconv <- rep(NA,length(eps))
+
+for (j in (1:length(eps))) {
+  conv <- logical(n)
+  
+  for (i in 1:n) {
+    res <- meth_grad_pas_fixe(
+      x0 = theta_chap[i, ],
+      func = f,
+      gradient = grad_f,
+      eps = eps[j],
+      alpha = alpha,
+      maxit = maxit
+    )
+    
+    # critère de convergence : distance au minimum
+    conv[i] <- (sqrt(sum((res$par - theta)^2)) < 1e-2)
+  }
+  #print(conv)
+  
+  percconv[j] <- mean(conv)
+  cat(
+    "Pourcentage de convergence pour \u03B5 =",
+    eps[j], ":",
+    mean(conv) * 100, "%\n"
+  )
+}
+plot(eps,percconv,type="b",xlim=c(1e-12,1e-2), ylim=c(0,1),log="x", col="red", lwd=2, main=expression(paste("Convergence de l'algorithme selon ", epsilon)))
+```
+
+En théorie, la vitesse de convergence est extrêmement lente. Il faudrait un très grand nombre d'itérations pour montrer numériquement la convergence. La vitesse d'exécution est aussi extrêmement lente. Dans notre cas nous avons pas de convergence.
+
+### Performance de l'algorithme
+
+```{r}
+#n <- 100
+#taugpf <- numeric(n)
+
+#for (i in 1:n) {
+#  ini <- runif(2, -2, 2)
+  
+#  res <- meth_grad_pas_fixe(
+#    x0 = ini,
+#    func = f,
+#    gradient = grad_f,
+#    alpha = alpha,
+#    maxit = 10000
+#  )
+  
+  # Si l'algorithme n'a pas convergé
+#  converge <- (res$iterations < maxit) && (sqrt(sum((res$par - c(1,1))^2)) < 1e-2)
+#  taugpf[i] <- if (!converge) Inf else res$iterations
+#}
+
+#rhogpf <- taugpf / min(taugpf[taugpf != Inf])
+
+#R <- floor(1.5 * max(taugpf[taugpf != Inf]))
+#rhogpf[rhogpf > R] <- R
+
+#fgpf <- function(x, N = n) {
+#  ans <- numeric(length(x))
+#  for (i in seq_along(x)) {
+#    ans[i] <- sum(rhogpf <= x[i]) / N
+#  }
+#  ans
+#}
+```
+
+```{r}
+#x <- sort(seq(1, R*1.1, length.out = 10000))
+#y <- sort(fgpf(x))
+#plot(x, y, 
+#     xlim = c(1,R*1.1), 
+#     ylim = c(0,1.2), 
+#     ylab = "Perf", 
+#     xlab = expression(pi), 
+#     lwd=2, type = "s", 
+#     main="Performance de la méthode du gradient à pas fixe")
+#lines(x, rep(1,length(x)), lwd=1, type = "s", col="red")
+#abline(v=max(R), col="red", lty="dashed")
+```
+
+On utilise ensuite la méthode du gradient avec backtracking Armijo
+
+### Méthode du gradient avec backtracking Armijo
+
+La règle d'Armijo choisit $\alpha_k=\beta^{m_k}\alpha_0$ où $m_k$ est le plus petit entier tel que $f(\theta_k-\alpha_k \nabla f(\theta_k)) \leq f(\theta_k)-c_1  a  \lVert \nabla f(\theta_k) \rVert^2$
+
+```{r}
+meth_grad_armijo <- function(x0, func = f, gradient = grad_f,
+                              eps = 1e-4, maxit = 10000,
+                              alpha0 = 1, beta = 0.5, c1 = 0.1) {
+  x_k  <- x0
+  it   <- 0
+  path <- matrix(x_k, nrow = 1)
+
+  while (it < maxit) {
+    g_k   <- gradient(x_k)
+    gnorm <- sqrt(sum(g_k^2))
+
+    if (is.na(gnorm) || gnorm <= eps) break
+
+    fval  <- func(x_k)
+    alpha <- alpha0
+
+    # Réduction du pas jusqu'à satisfaction de la condition d'Armijo
+    repeat {
+      if (func(x_k - alpha * g_k) <= fval - c1 * alpha * gnorm^2) break
+      alpha <- beta * alpha
+      if (alpha < 1e-16) break
+    }
+
+    x_k  <- x_k - alpha * g_k
+    path <- rbind(path, x_k)
+    it   <- it + 1
+  }
+
+  list(par = x_k, value = func(x_k), iterations = it, path = path)
+}
+```
+
+### Recherche du minimum
+
+```{r}
+x0  <- c(-1.2, 1)
+res_arm <- meth_grad_armijo(x0, f, grad_f, eps = 1e-4)
+
+cat("=== Gradient Armijo ===\n")
+cat("Point estimé  : (", round(res_arm$par[1],6), ",", round(res_arm$par[2],6),")\n")
+cat("f au minimum  :", res_arm$value, "\n")
+cat("Itérations    :", res_arm$iterations, "\n")
+cat("Code convergence  :", res$convergence,
+    ifelse(res$convergence == 0, "(succès)", "(échec)"), "\n")
+```
+
+La règle d'Armijo réalise un compromis entre le pas fixe et le pas optimal : elle ne cherche pas le minimum exact de $\phi(a)$, mais un pas suffisamment décroissant. Le paramètre <code>c1 = 1e-4</code> garantit une décroissance de $f$ proportionnelle à $c_1 \times a \times \lVert \nabla f \rVert^2$ à chaque itération, assurant ainsi la convergence globale.
+
+### Évolution sur le diagramme de contour
+
+```{r}
+x <- seq(-2, 2, length.out = 200)
+y <- seq(-1, 3, length.out = 200)
+
+z <- outer(
+  x, y,
+  Vectorize(function(x1, x2)
+    100 * (x2 - x1^2)^2 + (1 - x1)^2)
+)
+
+traj_arm <- meth_grad_armijo(c(-1.2, 1), f, grad_f, eps = 1e-4)$path
+
+contour(x, y, z, nlevels = 30,
+        xlab = expression(theta[1]), ylab = expression(theta[2]),
+        main = "Gradient avec backtracking Armijo\nsur la fonction de Rosenbrock")
+lines(traj_arm[,1], traj_arm[,2], col = "blue", lwd = 2)
+points(traj_arm[,1], traj_arm[,2], pch = 20, cex = 0.5, col = "blue")
+points(-1.2, 1, pch = 19, col = "black"); text(-1.2, 1, "départ", pos = 4)
+points(1, 1,   pch = 19, col = "red");   text(1, 1, "(1,1)", pos = 4, col = "red")
+```
+
+La trajectoire Armijo présente un zigzag similaire à la méthode du gradient à pas fixe, mais les longueurs de pas varient pas selon la courbure locale. Ainsi, Armijo accepte le premier pas suffisamment bon, ce qui explique une trajectoire légèrement différente avec généralement moins d'oscillations de grande amplitude dans la région proche du minimum.
+
+### Tests de convergence
+
+```{r}
+eps_vals <- c(1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-9, 1e-10, 1e-11, 1e-12)
+percconv_arm <- rep(NA, length(eps_vals))
+theta_star   <- c(1, 1)
+
+set.seed(42)
+n <- 100
+theta_chap <- cbind(runif(n, -2, 2), runif(n, -2, 2))
+
+for (j in seq_along(eps_vals)) {
+  conv <- logical(n)
+  for (i in 1:n) {
+    res <- meth_grad_armijo(theta_chap[i,], f, grad_f,
+                             eps = eps_vals[j], maxit = 100000)
+    conv[i] <- sqrt(sum((res$par - theta_star)^2)) < 1e-2
+  }
+  percconv_arm[j] <- mean(conv)
+  cat(
+    "Pourcentage de convergence pour \u03B5 =",
+    eps_vals[j], ":",
+    round(percconv_arm[j]*100), "%\n"
+  )
+}
+
+plot(eps_vals, percconv_arm, type = "b", log = "x", col = "blue", lwd = 2,
+     xlim=c(1e-12,1e-2), ylim = c(0, 1),
+     xlab = expression(epsilon), ylab = "Taux de convergence",
+     main = expression(paste("Convergence de l'algorithme selon ", epsilon)))
+```
+
+On obtient une courbe de convergence pour Armijo. L'algorithme maintient un taux de convergence totale pour un large spectre de pour $\epsilon \in [1e-12;1e-03]$, sûrement du au code.
+
+### Performance de l'algorithme
+
+```{r}
+n <- 100
+set.seed(42)
+tau_arm <- numeric(n)
+
+for (i in 1:n) {
+  ini <- runif(2, -2, 2)
+  res <- meth_grad_armijo(ini, f, grad_f, eps = 1e-4, maxit = 10000)
+  converge <- (res$iterations < 10000) && (sqrt(sum((res$par - c(1,1))^2)) < 1e-2)
+  tau_arm[i] <- if (!converge) Inf else res$iterations
+}
+
+rho_arm <- ifelse(is.finite(tau_arm),
+                  tau_arm / min(tau_arm[is.finite(tau_arm)]), Inf)
+R_arm   <- floor(1.5 * max(tau_arm[is.finite(tau_arm)]))
+rho_arm[!is.finite(rho_arm)] <- R_arm
+
+farm <- function(x) sapply(x, function(pi) mean(rho_arm <= pi))
+xseq <- seq(1, R_arm * 1.1, length.out = 10000)
+
+plot(xseq, farm(xseq), type = "s", lwd = 2, col = "blue",
+     xlim = c(1, R_arm * 1.1), ylim = c(0, 1.2),
+     xlab = expression(pi), ylab = "P(ρ ≤ π)",
+     main = "Performance — Gradient Armijo")
+lines(xseq, rep(1, length(xseq)), col = "red", lwd = 1)
+abline(v = R_arm, col = "red", lty = "dashed")
+cat("Robustesse Armijo :", mean(is.finite(tau_arm)) * 100, "%\n")
+```
+
+Armijo offre un bon coût/performance et est meilleur que le pas fixe, ce qui explique sa popularité dans les implémentations modernes des méthodes de gradient, notamment comme composante de BFGS et des gradients conjugués.
+
+---
+
+
+
+# Exercice 3
+
+Appliquer la méthode de Newton-Raphson à la minimisation de la fonction de Rosenbrock sous R, et comparer le nombre d’itérations requises pour converger avec le nombre d’itérations requises par l’algorithme de la plus grande pente, en partant des mêmes conditions initiales et pour le même critère d’arrêt. L’algorithme devra être programmé.
+
+
+
+---
+
+### Recherche du minimum
+
+```{r}
+f <- function(theta){
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  100 * (theta2 - theta1^2)^2 + (1 - theta1)^2
+}
+
+grad_f <- function(theta){
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  c(
+    -400 * theta1 * (theta2 - theta1^2) - 2 * (1 - theta1),
+     200 * (theta2 - theta1^2)
+  )
+}
+
+hess_f <- function(theta) {
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  matrix(
+    c(
+      1200*theta1^2 - 400*theta2 + 2,  -400*theta1,
+      -400*theta1,                200
+    ),
+    nrow = 2
+  )
+}
+
+newton_raphson <- function(x0, eps = 1e-4, maxit = 10000) {
+  x_i <- x0
+  i <- 0
+  path <- matrix(x_i, nrow = 1)
+  
+  while (i < maxit) {
+    g_i <- grad_f(x_i)
+    if (sqrt(sum(g_i^2)) <= eps) break
+    
+    H_i <- hess_f(x_i)
+    d_i <- solve(H_i, g_i)   # H^{-1} * gradient
+    x_i <- x_i - d_i
+    path <- rbind(path, x_i)
+    
+    i <- i + 1
+  }
+  
+  list(par = x_i, value = f(x_i), iterations = i, path = path)
+}
+
+```
+
+```{r}
+theta <- c(-1.2,1)
+res <- newton_raphson(theta, eps = 1e-4, maxit = 10000)
+
+cat("=== Newton-Raphson ===\n")
+cat("Point estimé      : (", round(res$par[1], 8), ",", round(res$par[2], 8), ")\n")
+cat("f au minimum      :", res$value, "\n")
+cat("f théorique f(1,1):", f(c(1,1)), "\n")
+cat("Itérations        :", res$iterations, "\n")
+cat("Code convergence  :", res$convergence,
+    ifelse(res$convergence == 0, "(succès)", "(échec)"), "\n")
+```
+
+Partant de $(-1.2,1)$, Newton-Raphson atteint le minimum $(1, 1)$ en seulement quelques itérations comparé à des miliers pour les méthodes de descente de gradient. Cette efficacité peut s'expliquer par l'utilisation de la hessienne : à chaque itération, la direction de descente $d_k = H_k^{-1} \nabla f(\theta_k)$ prend en compte la courbure locale de la fonction. La valeur <code>f(res\$par)</code> est de l'ordre de $1e-11$, numériquement indiscernable de zéro, ce qui confirme que le minimum global est atteint avec une excellente précision.
+
+
+
+### Évolution de la méthode sur le diagramme de contour
+
+```{r}
+x <- seq(-2, 2, length.out = 200)
+y <- seq(-3, 3, length.out = 200)
+
+z <- outer(
+  x, y,
+  Vectorize(function(x1, x2)
+    100 * (x2 - x1^2)^2 + (1 - x1)^2)
+)
+
+x0 <- c(-1.2, 1)
+
+res <- newton_raphson(x0)
+traj <- res$path
+```
+
+
+```{r}
+theta <- c(-1.2,1)
+
+contour(
+  x, y, z,
+  nlevels = 30,
+  xlab = expression(theta[1]),
+  ylab = expression(theta[2]),
+  main = "Évolution de la méthode de Newton-Raphson \n sur la fonction de Rosenbrock"
+)
+
+# trajectoire
+lines(traj[,1], traj[,2], col = "blue", lwd = 2)
+points(traj[,1], traj[,2], pch = 20, col = "blue")
+
+# point initial
+points(theta[1], theta[2], pch = 19, col = "black")
+text(theta[1], theta[2], "départ", pos = 4)
+
+# minimum théorique
+points(1, 1, pch = 19, col = "red")
+text(1, 1, "(1,1)", pos = 4, col = "red")
+```
+
+La trajectoire de Newton-Raphson est très brève comparée aux méthodes de gradient : le nombre de points bleus est réduit à quelques un au lieu de milliers. L'algorithme ne longe cependant pas les courbes de niveau, il les traverse directement grâce à la direction de Newton qui pointe vers le fond de la vallée parabolique dès les premières itérations. Une fois entré dans la région de courbure strictement convexe autour de (1,1), la convergence devient quadratique : les derniers points sont visuellement confondus car la distance au minimum est divisée par elle-même à chaque pas.
+
+### Tests de convergence
+
+```{r}
+theta <- c(1, 1)   # minimum théorique
+maxit <- 10000
+
+n <- 100
+theta_chap <- cbind(
+  runif(n, min = -2, max = 2),
+  runif(n, min = -2, max = 2)
+)
+
+eps <- c(1e-2, 1e-3, 1e-4, 1e-5, 1e-6,1e-7,1e-8,1e-9,1e-10,1e-11,1e-12)
+percconv <- rep(NA,length(eps))
+
+for (j in (1:length(eps))) {
+  conv <- logical(n)
+  
+  for (i in 1:n) {
+    res <- newton_raphson(
+      x0 = theta_chap[i, ],
+      eps = eps[j],
+      maxit = maxit
+    )
+    
+    # critère de convergence : distance au minimum
+    conv[i] <- (sqrt(sum((res$par - theta)^2)) < 1e-2)
+  }
+  #print(conv)
+  
+  percconv[j] <- mean(conv)
+  cat(
+    "Pourcentage de convergence pour \u03B5 =",
+    eps[j], ":",
+    mean(conv) * 100, "%\n"
+  )
+}
+plot(eps,percconv,type="b",xlim=c(1e-12,1e-2),log="x", col="red", lwd=2, main=expression(paste("Convergence de l'algorithme selon ", epsilon)))
+```
+
+La courbe de convergence de Newton-Raphson présente un plateau élevé et très stable sur l'ensemble de la gamme de $\epsilon$ testée. On a un taux de convergence supérieur à $50 \%$ dès $\epsilon = 1e-02$. Ce comportement contraste nettement avec la descente de gradient
+
+### Performance de l'algorithme
+
+```{r}
+n <- 100
+taugpf <- numeric(n)
+
+for (i in 1:n) {
+  ini <- runif(2, -2, 2)
+  
+  res <- newton_raphson(
+    x0 = theta_chap[i, ],
+    eps = eps[j],
+    maxit = 10000
+  )
+  
+  # Si l'algorithme n'a pas convergé
+  if (res$iterations >= 10000) {
+    taugpf[i] <- Inf
+  } else {
+    taugpf[i] <- res$iterations
+  }
+}
+
+rhogpf <- taugpf / min(taugpf[taugpf != Inf])
+
+R <- floor(1.5 * max(taugpf[taugpf != Inf]))
+rhogpf[rhogpf > R] <- R
+
+fgpf <- function(x, N = n) {
+  ans <- numeric(length(x))
+  for (i in seq_along(x)) {
+    ans[i] <- sum(rhogpf <= x[i]) / N
+  }
+  ans
+}
+```
+
+```{r}
+x <- seq(1, R*1.1, length.out = 10000)
+y <- fgpf(x)
+plot(x, y, 
+     xlim = c(1,R*1.1), 
+     ylim = c(0,1.2), 
+     ylab = "Perf", 
+     xlab = expression(pi), 
+     lwd=2, type = "s", 
+     main="Performance de la méthode de Newton-Raphson")
+lines(x, rep(1,length(x)), lwd=1, type = "s", col="red")
+abline(v=max(R), col="red", lty="dashed")
+```
+
+La courbe de performance de Newton-Raphson monte très rapidement vers 1. Ainsi, une large proportion des 100 conditions initiales est résolue avec un nombre d'itérations proche du minimum absolu observé. Cela reflète la convergence quasi-uniforme de la méthode : quel que soit le point de départ dans $[-2, 2] \times [-2, 2]$, le nombre d'itérations varie peu.
+
+---
+
+
+
+# Exercice 4
+
+Appliquer l’algorithme de *Quasi-Newton BFGS* à la fonction de Rosenbrock sous R et comparer les résultats obtenus à ceux obtenus par l’algorithme de descente de gradient et l’algorithme de Newton-Raphson. L’algorithme est accessible via la fonction R *optim()*.
+
+
+
+---
+
+### Recherche du minimum
+
+On cherche à trouver le minimum théorique de la fonction. 
+
+```{r}
+f <- function(theta){
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  100 * (theta2 - theta1^2)^2 + (1 - theta1)^2
+}
+
+theta <- c(-1.2,1)
+res <- optim(par = theta, fn = f, method = "BFGS", control = list(maxit = 10000))
+cat("=== BFGS ===\n")
+cat("Point estimé      : (", round(res$par[1], 8), ",", round(res$par[2], 8), ")\n")
+cat("f au minimum      :", res$value, "\n")
+cat("f théorique f(1,1):", f(c(1,1)), "\n")
+cat("Éval. de f        :", res$counts[1], "\n")
+cat("Éval. du gradient :", res$counts[2], "\n")
+cat("Code convergence  :", res$convergence,
+    ifelse(res$convergence == 0, "(succès)", "(échec)"), "\n")
+```
+
+Partant de $(-1.2,1)$, BFGS atteint le minimum $(1, 1)$ avec une précision de $1e-08$. Contrairement à Newton-Raphson qui calcule et inverse une vraie Hessienne à chaque itération, BFGS construit itérativement une approximation de $H_k^{-1}$ via la formule de mise à jour de Broyden-Fletcher-Goldfarb-Shanno, ce qui lui évite tout calcul explicite de dérivées secondes tout en exploitant l'information de courbure accumulée au fil des itérations.
+
+
+
+### Évolution de la méthode sur le diagramme de contour
+
+```{r}
+theta <- c(-1.2,1)
+
+traj <- matrix(NA, nrow = 0, ncol = 2)
+
+f_trace <- function(theta) {
+  traj <<- rbind(traj, theta)
+  100 * (theta[2] - theta[1]^2)^2 + (1 - theta[1])^2
+}
+
+res <- optim(par = theta, fn = f_trace, method = "BFGS", control = list(maxit = 10000))
+
+x <- seq(-2, 2, length.out = 200)
+y <- seq(-1, 3, length.out = 200)
+
+z <- outer(
+  x, y,
+  Vectorize(function(x1, x2)
+    100 * (x2 - x1^2)^2 + (1 - x1)^2)
+)
+
+x0 <- c(-1.2, 1)
+
+contour(
+  x, y, z,
+  nlevels = 30,
+  xlab = expression(theta[1]),
+  ylab = expression(theta[2]),
+  main = "Évolution de BFGS sur la fonction de Rosenbrock"
+)
+
+# trajectoire
+lines(traj[,1], traj[,2], col = "blue", lwd = 2)
+points(traj[,1], traj[,2], pch = 20, col = "blue")
+
+# point initial
+points(theta[1], theta[2], pch = 19, col = "black")
+text(theta[1], theta[2], "départ", pos = 4)
+
+# minimum théorique
+points(1, 1, pch = 19, col = "red")
+text(1, 1, "(1,1)", pos = 4, col = "red")
+
+```
+
+La trajectoire BFGS est volatile: elle traverse les courbes de niveau, sans les oscillations de la descente de gradient ni les grands sauts correctifs de Newton-Raphson. Ce comportement s'explique par la nature adaptative de l'approximation de la Hessienne inverse : dès les premières itérations, la matrice $B_k$ accumule de l'information sur la courbure de Rosenbrock. Les lignes suivent une ligne de niveau vers le point d'arrivé. On observe que les points de la trajectoire sont progressivement plus rapprochés à l'approche du minimum, signature d'un pas de descente qui s'affine à mesure que l'approximation de la Hessienne converge vers la vraie Hessienne locale.
+
+### Tests de convergence
+
+A présent, on représente l'évolution de la probabilité de convergence de l'algorithme vers la solution en fonction du paramètre reltol de la fonction optim, pour des conditions initiales tirées uniformément dans le carré [-2,2]x[-2,2].
+
+```{r}
+theta <- c(1, 1)
+
+n <- 100
+theta_chap <- cbind(
+  runif(n, min = -2, max = 2),
+  runif(n, min = -2, max = 2)
+)
+
+eps <- c(1e-2, 1e-3, 1e-4, 1e-5, 1e-6,1e-7,1e-8,1e-9,1e-10,1e-11,1e-12)
+
+percconv <- numeric(length(eps))
+for (j in seq_along(eps)) {
+  conv <- logical(n)
+  
+  for (i in 1:n) {
+    res <- optim(
+      par = theta_chap[i, ],
+      fn = f,
+      method = "BFGS", 
+      control = list(maxit = 100000,reltol=eps[j])
+    )
+    
+    # convergence selon la distance au minimum
+    conv[i] <- (
+      res$convergence == 0 &&
+      sqrt(sum((res$par - theta)^2)) < 1e-2
+      )
+  }
+  percconv[j] <- mean(conv)
+  cat("Pourcentage de convergence à \u03B5 =", eps[j], ":", mean(conv) * 100, "%\n")
+  
+}
+plot(eps,percconv,type="b",xlim=c(1e-12,1e-2),log="x", col="red", lwd=2, main=expression(paste("Convergence de l'algorithme selon ", epsilon)))
+
+```
+
+La courbe de BFGS présente un plateau très haut et très stable, avec un fort taux de convergence dès $\epsilon = 1e-04$.Le critère combiné <code>res\$convergence == 0 && distance < 1e-2</code> est plus fiable que le critère uniquement basé sur la distance, car BFGS peut déclarer convergence avec <code>reltol</code> sans être proche du bon minimum si le point de départ est très défavorable.
+
+### Performance de l'algorithme
+
+On va mesurer la performance de l'algorithme, en calculant la probabilité de convergence selon le nombre d'itérations
+
+```{r}
+n <- 100
+taubnm <- NULL
+for (i in 1:n){
+  ini <- runif(2,-2,2)
+  nm <- optim(ini, f, method = "BFGS", control = list(maxit=10000))
+  if (nm$convergence != 0){
+    taubnm <- c(taubnm, Inf)
+  } else {
+    taubnm <- c(taubnm, sum(nm$counts[1]))
+  }
+}
+rhonm <- taubnm/min(taubnm[taubnm != Inf])
+
+R <- floor(1.5*taubnm[taubnm!=Inf])
+rhonm[rhonm!=Inf] <- R
+
+fnm <- function(x, N=n){
+  ans <- rep(NA, length(x))
+  for (i in 1:length(x)){
+    ans[i] <- sum(rhonm <= x[i])/N
+  }
+  return(ans)
+}
+```
+
+```{r}
+x <- seq(1, max(R)*1.1, length.out = 10000)
+y <- fnm(x)
+plot(x, y, 
+     xlim = c(1,max(R)*1.1), 
+     ylim = c(0,1.2), 
+     ylab = "Probabilité de convergence", 
+     xlab = expression(pi), 
+     lwd=2, type = "s", 
+     main="Performance de l'algorithme de BFGS")
+lines(x, rep(1,length(x)), lwd=1, type = "s", col="red")
+abline(v=max(R), col="red", lty="dashed")
+```
+
+La courbe de performance de BFGS, sur un échantillon de 100 points de départ dans $[-2, 2] \times [-2, 2]$, monte vers la valeur 1 en 300 à 500 itérations, signifiant que si on lui laisse suffisamment d’itérations, il parvient presque toujours à trouver le minimum depuis le carré de départ .
+
+---
+
+
+
+# Exercice 5
+
+Appliquer l’algorithme des gradients conjugués à minimisation de la fonction de Rosenbrock sous R et comparer les résultats obtenus à ceux obtenus par l’algorithme de descente de gradient, l’algorithme de Newton-Raphson et l’algorithme de quasiNewton BFGS. L’algorithme est accessible via la fonction R *optim()*.
+
+
+---
+
+### Recherche du minimum
+
+```{r}
+f <- function(theta){
+  theta1 <- theta[1]
+  theta2 <- theta[2]
+  100 * (theta2 - theta1^2)^2 + (1 - theta1)^2
+}
+
+theta <- c(-1.2, 1)
+res_cg <- optim(
+  par     = theta,
+  fn      = f,
+  method  = "CG",
+  control = list(maxit = 100000)
+)
+
+cat("=== Gradients Conjugués ===\n")
+cat("Point estimé      : (", round(res_cg$par[1], 8), ",", round(res_cg$par[2], 8), ")\n")
+cat("f au minimum      :", res_cg$value, "\n")
+cat("Éval. de f        :", res_cg$counts[1], "\n")
+cat("Éval. du gradient :", res_cg$counts[2], "\n")
+cat("Code convergence  :", res_cg$convergence,
+    ifelse(res_cg$convergence == 0, "(succès)", "(échec)"), "\n")
+```
+
+Partant de $(−1.2,1)$, les gradients conjugués retrouvent le minimum $(1, 1)$ avec une précision comparable à BFGS d'ordre $1e-08$. Le champ counts révèle cependant un nombre d'évaluations nettement supérieur à BFGS : la méthode des gradients conjugués ne construit pas d'approximation de la Hessienne inverse, elle se contente de générer des directions mutuellement conjuguées à partir des gradients successifs. Pour Rosenbrock, cela impose de nombreuses réinitialisations de la direction conjuguée, expliquant ce surcoût en évaluations.
+
+### Évolution sur le diagramme de contour
+
+```{r}
+x <- seq(-2, 2, length.out = 200)
+y <- seq(-1, 3, length.out = 200)
+z <- outer(x, y, Vectorize(function(x1, x2)
+  100 * (x2 - x1^2)^2 + (1 - x1)^2))
+
+theta <- c(-1.2, 1)
+traj_cg <- matrix(NA, nrow = 0, ncol = 2)
+
+f_trace_cg <- function(theta) {
+  traj_cg <<- rbind(traj_cg, theta)
+  100 * (theta[2] - theta[1]^2)^2 + (1 - theta[1])^2
+}
+
+optim(par = theta, fn = f_trace_cg, method = "CG",
+      control = list(maxit = 10000))
+
+contour(
+  x, y, z,
+  nlevels = 30,
+  xlab    = expression(theta[1]),
+  ylab    = expression(theta[2]),
+  main    = "Évolution des Gradients Conjugués\nsur la fonction de Rosenbrock"
+)
+lines(traj_cg[, 1], traj_cg[, 2], col = "blue", lwd = 2)
+points(traj_cg[, 1], traj_cg[, 2], pch = 20, cex = 0.4, col = "blue")
+points(theta[1], theta[2], pch = 19, col = "black")
+text(theta[1], theta[2], "départ", pos = 4)
+points(1, 1, pch = 19, col = "red")
+text(1, 1, "(1,1)", pos = 4, col = "red")
+```
+
+La trajectoire des gradients conjugués rapelle la descente de gradient et BFGS. On observe des segments quasi-rectilignes entrecoupés de réorientations brusques : ce sont les réinitialisations de la direction conjuguée, déclenchées lorsque la nouvelle direction n'apporte plus de descente suffisante. Dans le couloir parabolique de Rosenbrock, ces réinitialisations sont fréquentes car la conjugaison construite sur les premières itérations perd sa pertinence lorsque la courbure change. La trajectoire remonte donc légèrement le long de la vallée avant de converger, ce qui explique le nombre élevé d'évaluations observé dans *counts*.
+
+### Tests de convergence
+
+```{r}
+theta_star <- c(1, 1)
+n          <- 100
+set.seed(42)
+theta_chap <- cbind(runif(n, -2, 2), runif(n, -2, 2))
+
+eps_vals <- c(1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-9, 1e-10, 1e-11, 1e-12)
+
+percconv_cg <- rep(NA, length(eps_vals))
+
+for (j in seq_along(eps_vals)) {
+  conv <- logical(n)
+  for (i in 1:n) {
+    res <- optim(
+      par     = theta_chap[i, ],
+      fn      = f,
+      method  = "CG",
+      control = list(maxit = 100000, reltol = eps_vals[j])
+    )
+    conv[i] <- (res$convergence == 0 &&
+                  sqrt(sum((res$par - theta_star)^2)) < 1e-2)
+  }
+  percconv_cg[j] <- mean(conv)
+  cat(
+    "Pourcentage de convergence pour \u03B5 =",
+    eps_vals[j], ":",
+    round(percconv_cg[j]*100), "%\n"
+  )
+  
+}
+
+plot(eps_vals, percconv_cg, type = "b", log = "x",
+     col = "blue", lwd = 2, pch = 16,
+     xlim = c(1e-12, 1e-2), ylim = c(0, 1),
+     xlab = expression(epsilon), ylab = "Taux de convergence",
+     main = "Convergence des Gradients Conjugués selon ε")
+```
+
+La courbe de CG présente un plateau intermédiaire entre la descente de gradient et BFGS/Newton-Raphson. Pour $\epsilon \leq 10^{-04}$, le taux de convergence est élevé car la condition reltol permissive autorise l'arrêt avant d'entrer dans la phase de convergence lente. Pour $\epsilon > 10^{-04}$, le taux se dégrade significativement : la méthode CG souffre d'une convergence super-linéaire mais non quadratique, ce qui la rend moins fiable pour atteindre des précisions élevées sur Rosenbrock. Ce comportement s'explique par la nécessité de nombreuses réinitialisations qui « effacent » la mémoire accumulée sur la courbure de la fonction.
+
+### Performance de l'algorithme
+
+```{r}
+n <- 100
+tau_cg <- NULL
+set.seed(42)
+
+for (i in 1:n) {
+  ini <- runif(2, -2, 2)
+  res <- optim(ini, f, method = "CG", control = list(maxit = 100000))
+
+  if (res$convergence != 0 || sqrt(sum((res$par - c(1,1))^2)) >= 1e-2) {
+    tau_cg <- c(tau_cg, Inf)
+  } else {
+    tau_cg <- c(tau_cg, sum(res$counts[1]))
+  }
+}
+
+rho_cg <- tau_cg / min(tau_cg[is.finite(tau_cg)])
+R_cg   <- floor(1.5 * max(tau_cg[is.finite(tau_cg)]))
+rho_cg[is.infinite(rho_cg)] <- R_cg
+
+fcg_perf <- function(x, N = n) sapply(x, function(pi) sum(rho_cg <= pi) / N)
+
+xseq <- seq(1, R_cg * 1.1, length.out = 10000)
+plot(xseq, fcg_perf(xseq),
+     xlim = c(1, R_cg * 1.1), ylim = c(0, 1.2),
+     ylab = "Probabilité de convergence", xlab = expression(pi),
+     lwd = 2, type = "s", col = "steelblue",
+     main = "Performance des Gradients Conjugués")
+lines(xseq, rep(1, length(xseq)), lwd = 1, col = "red")
+abline(v = R_cg, col = "red", lty = "dashed")
+cat("Robustesse CG :", mean(is.finite(tau_cg)) * 100, "%\n")
+```
+
+La courbe de performance de CG nous rappelle celle de la méthode du gradient. On en déduit qu'elle offre également un bon coût/performance.
+C'est cependant une méthode complexe à mettre en place.
+
+## Comparaison 
+
+Nous allons comparer nos différents modèles entre eux.
+
+### Taux de convergence
+
+```{r}
+cols_methods  <- c("blue", "red", "green", "gold", "darkorange")
+names_methods <- c("Nelder-Mead", "Gradient (Armijo)", "Newton-Raphson", "BFGS", "CG")
+pch_methods   <- c(15, 16, 17, 18, 19)
+
+# Reconstruire percconv_nm sur eps_vals (reltol de optim)
+percconv_nm <- rep(NA, length(eps_vals))
+set.seed(42)
+for (j in seq_along(eps_vals)) {
+  conv <- logical(n)
+  for (i in 1:n) {
+    res <- optim(theta_chap[i,], f, method = "Nelder-Mead",
+                 control = list(maxit = 10000, reltol = eps_vals[j]))
+    conv[i] <- (res$convergence == 0 &&
+                  sqrt(sum((res$par - theta_star)^2)) < 1e-2)
+  }
+  percconv_nm[j] <- mean(conv)
+}
+
+# Reconstruire percconv_arm
+percconv_arm <- rep(NA, length(eps_vals))
+set.seed(42)
+for (j in seq_along(eps_vals)) {
+  conv <- logical(n)
+  for (i in 1:n) {
+    res <- meth_grad_armijo(theta_chap[i,], f, grad_f,
+                             eps = eps_vals[j], maxit = 10000)
+    conv[i] <- sqrt(sum((res$par - theta_star)^2)) < 1e-2
+  }
+  percconv_arm[j] <- mean(conv)
+}
+
+# Reconstruire percconv_nr
+percconv_nr <- rep(NA, length(eps_vals))
+set.seed(42)
+for (j in seq_along(eps_vals)) {
+  conv <- logical(n)
+  for (i in 1:n) {
+    res <- newton_raphson(theta_chap[i,], eps = eps_vals[j], maxit = 10000)
+    conv[i] <- sqrt(sum((res$par - theta_star)^2)) < 1e-2
+  }
+  percconv_nr[j] <- mean(conv)
+}
+
+# Reconstruire percconv_bfgs
+percconv_bfgs <- rep(NA, length(eps_vals))
+set.seed(42)
+for (j in seq_along(eps_vals)) {
+  conv <- logical(n)
+  for (i in 1:n) {
+    res <- optim(theta_chap[i,], f, method = "BFGS",
+                 control = list(maxit = 10000, reltol = eps_vals[j]))
+    conv[i] <- (res$convergence == 0 &&
+                  sqrt(sum((res$par - theta_star)^2)) < 1e-2)
+  }
+  percconv_bfgs[j] <- mean(conv)
+}
+
+# ─── Graphique ─────────────────────────────────────────────────────────────
+all_conv <- list(percconv_nm, percconv_arm, percconv_nr, percconv_bfgs, percconv_cg)
+
+plot(eps_vals, all_conv[[1]],
+     type = "b", log = "x", pch = pch_methods[1],
+     col = cols_methods[1], lwd = 2,
+     xlim = c(1e-12, 1e-2), ylim = c(0, 1),
+     xlab = expression(epsilon),
+     ylab = "Taux de convergence",
+     main = "Convergence selon ε — Comparaison des méthodes")
+
+for (k in 2:5) {
+  lines(eps_vals, all_conv[[k]],
+        type = "b", pch = pch_methods[k],
+        col = cols_methods[k], lwd = 2)
+}
+
+legend("bottomleft",
+       legend = names_methods,
+       col    = cols_methods,
+       lwd    = 2,
+       pch    = pch_methods,
+       bg     = "white")
+```
+
+Ce graphique synthétise la robustesse de chaque méthode face au durcissement du critère d'arrêt $\epsilon$. 
+
+• Nelder-Mead semble être l'algorithme le moins robuste de notre sélection, son taux de convergence déclinant pour $\epsilon > 10^{-8}$
+
+• Le gradient Armijo occupe une position médiane, avec une chute pour $\epsilon > 10{-3}$
+
+• Le CG est moins que Armijo, avec une chute pour $\epsilon > 10{-4}$
+
+• Le BFGS se situe entre le CG et Armijo
+
+• La méthode la plus robuste semble être Newton-Raphson, n'ayant pas de chute violente du taux de convergence
+
+
+
+
+### Profils de performance
+
+```{r}
+# ─── Recalcul tau pour toutes les méthodes avec même seed ──────────────────
+set.seed(42)
+ini_list <- lapply(1:n, function(i) runif(2, -2, 2))
+
+tau_nm_comp   <- numeric(n)
+tau_arm_comp  <- numeric(n)
+tau_nr_comp   <- numeric(n)
+tau_bfgs_comp <- numeric(n)
+tau_cg_comp   <- numeric(n)
+
+for (i in 1:n) {
+  ini <- ini_list[[i]]
+
+  # Nelder-Mead
+  r <- optim(ini, f, method = "Nelder-Mead", control = list(maxit = 10000))
+  tau_nm_comp[i] <- if (r$convergence != 0 ||
+      sqrt(sum((r$par-c(1,1))^2)) >= 1e-2) Inf else r$counts[1]
+
+  # Gradient Armijo
+  r <- meth_grad_armijo(ini, f, grad_f, eps = 1e-4, maxit = 10000)
+  tau_arm_comp[i] <- if (!isTRUE(r$iterations < 10000 &&
+      sqrt(sum((r$par-c(1,1))^2)) < 1e-2)) Inf else r$iterations
+
+  # Newton-Raphson
+  r <- newton_raphson(ini, eps = 1e-4, maxit = 10000)
+  tau_nr_comp[i] <- if (!isTRUE(r$iterations < 10000 &&
+      sqrt(sum((r$par-c(1,1))^2)) < 1e-2)) Inf else r$iterations
+
+  # BFGS
+  r <- optim(ini, f, method = "BFGS", control = list(maxit = 10000))
+  tau_bfgs_comp[i] <- if (r$convergence != 0 ||
+      sqrt(sum((r$par-c(1,1))^2)) >= 1e-2) Inf else r$counts[1]
+
+  # CG
+  r <- optim(ini, f, method = "CG", control = list(maxit = 100000))
+  tau_cg_comp[i] <- if (r$convergence != 0 ||
+      sqrt(sum((r$par-c(1,1))^2)) >= 1e-2) Inf else r$counts[1]
+}
+
+# ─── Performance profile ───────────────────────────────────────────────────
+tau_all <- list(
+  NM    = tau_nm_comp,
+  Armijo = tau_arm_comp,
+  NR    = tau_nr_comp,
+  BFGS  = tau_bfgs_comp,
+  CG    = tau_cg_comp
+)
+
+finite_vals <- unlist(lapply(tau_all, function(t) t[is.finite(t)]))
+R5  <- floor(1.5 * max(finite_vals))
+tp5 <- Reduce(pmin, tau_all)
+
+rho_all <- lapply(tau_all, function(tau) {
+  rho <- ifelse(is.finite(tau), tau / pmax(tp5, 1), R5)
+  rho[is.infinite(rho)] <- R5
+  rho
+})
+
+fp <- function(rho, x, N = n) sapply(x, function(pi) sum(rho <= pi) / N)
+xseq <- seq(1, R5 * 1.1, length.out = 10000)
+
+plot(xseq, fp(rho_all[[1]], xseq),
+     type = "s", lwd = 2,
+     col  = cols_methods[1],
+     xlim = c(1, 10000), ylim = c(0, 1.2),
+     xlab = expression(pi),
+     ylab = "P(ρ ≤ π)",
+     main = "Profils de performance — Comparaison des méthodes")
+
+for (k in 2:5) {
+  lines(xseq, fp(rho_all[[k]], xseq),
+        type = "s", lwd = 2, col = cols_methods[k])
+}
+
+lines(xseq, rep(1, length(xseq)), lwd = 1, col = "red")
+abline(v = R5, col = "red", lty = "dashed")
+
+legend("bottomright",
+       legend = names_methods,
+       col    = cols_methods,
+       lwd    = 2,
+       bg     = "white")
+
+# Tableau de robustesse
+cat("\n=== Robustesse — proportion de problèmes résolus ===\n")
+for (nm in names(tau_all)) {
+  cat(sprintf("%-20s : %.0f%%\n", nm, mean(is.finite(tau_all[[nm]])) * 100))
+}
+```
+
+Le profil de performance final permet de hiérarchiser les cinq méthodes sur la minimisation de Rosenbrock depuis 100 conditions initiales aléatoires dans $[-2,2]\times[-2,2]$
+
+Les méthodes les plus efficeces sont le graphique semblent être Newton-Raphson, Nelder-Mead et BFGS.
+
+Gradient(Armijo) nécessite beaucoup plus d'itérations et CG encore bien plus.
+
+Ainsi, pour notre problème de minimisation, Newton-Raphson semble le plus adapté.
+
+
+---
+
+
+# Exercice 6 et 7
+
+Intéressons-nous à l’estimation des paramètres d’une loi de Poisson tronquée  
+(typiquement utilisée en Biologie et en Fiabilité) de densité (fonction de masse) :
+
+\[
+f(x;\theta)=\frac{\theta^x e^{-\theta}}{x!(1-e^{-\theta})}, \quad x=1,2,\dots
+\]
+
+La log-vraisemblance s’écrit :
+
+\[
+\ell(\theta)=-n\theta+\log(\theta)\sum_i x_i-\sum_i \log(x_i!)-n\log(1-e^{-\theta})
+\]
+
+d’où :
+
+\[
+\frac{d\ell}{d\theta}(\theta)
+=
+-n+\frac{\sum_i x_i}{\theta}
+-
+\frac{ne^{-\theta}}{1-e^{-\theta}}
+\]
+
+Si on pose :
+
+\[
+\frac{d\ell}{d\theta}(\theta)=0
+\]
+
+l’équation n’admet pas de solution explicite en \(\theta\).  
+Or on peut déterminer de façon relativement directe la dérivée seconde de \(\ell\) par rapport à \(\theta\).
+
+On aura donc recours préférentiellement à l’algorithme de **Newton-Raphson**
+pour calculer l’estimation par maximum de vraisemblance de \(\theta\).
+
+On a de fait :
+
+\[
+\frac{d^2\ell}{d\theta^2}(\theta)
+=
+-\frac{\sum_i x_i}{\theta^2}
++
+\frac{ne^{-\theta}}{(1-e^{-\theta})^2}
+\]
+
+En combinant les expressions des dérivées première et seconde, on peut utiliser la formule de mise à jour de l’algorithme de Newton-Raphson et obtenir une estimation de \(\theta\).
+
+Le faire pour les données groupées suivantes :
+
+| x | fx |
+|---|---|
+| 1 | 1486 |
+| 2 | 694 |
+| 3 | 195 |
+| 4 | 37 |
+| 5 | 10 |
+| 6 | 1 |
+
+où, pour chaque valeur de \(x\), \(fx\) est la fréquence observée.
+
+Comme valeur initiale du paramètre, on pourra prendre la moyenne des observations :
+
+\[
+\theta_0 = 1.5118
+\]
+
+
+---
+
+```{r}
+# On prépare les données groupées
+x <- c(1,2,3,4,5,6)
+fx <- c(1486, 694, 195, 37, 10, 1)
+
+n <- sum(fx)
+S <- sum(x*fx)
+
+theta0 <- S / n
+theta0
+```
+
+On retrouve $\theta_0 = 1.5118$
+
+
+```{r}
+# On définit les fonctions score et hessienne de la log-vraisemblance
+
+score <- function(theta) {
+  -n + S/theta - n * exp(-theta) / (1 - exp(-theta))
+}
+
+hessian <- function(theta) {
+  -S / theta^2 + n * exp(-theta) / (1 - exp(-theta))^2
+}
+```
+
+On va maintenant estimer le maximum de vraisemblance de deux façon:
+
+## En utilisant la fonction *optim()*
+```{r}
+# En utilisant la fonction optim()
+f <- function(x,theta){
+  theta^x * exp(-theta) / factorial(x) * (1 - exp(-theta))
+}
+
+loglik <- function(theta) {
+  -n*theta + S*log(theta) - sum(fx*log(factorial(x)))-n*log(1 - exp(-theta))
+}
+
+theta_grid <- seq(0.01, 7, length = 500)
+ll_vals <- sapply(theta_grid, loglik)
+
+opt <- optimize(loglik,lower=0.5,upper=1.5,maximum=TRUE)
+
+theta_hat <- opt$maximum
+
+theta_hat
+```
+
+## En utilisant l'algorithme de Newton-Raphson
+
+```{r}
+# Recode la fonction score et hessian
+score <- function(theta, n, S) {
+  return(-n + S/theta - (n * exp(-theta)) / (1 - exp(-theta)))}
+hessian <- function(theta, n, S) {
+  return(-S / theta^2 + (n * exp(-theta)) / (1 - exp(-theta))^2)}
+
+theta <- theta0 # Valeur initiale
+eps <- 1e-8
+max_iter <- 100
+for (i in 1:max_iter) {
+  g <- score(theta, n, S)
+  h <- hessian(theta, n, S)
+  theta_new <- theta - g/h
+  cat("Itération", i, ": theta =", round(theta_new, 6), "\n")
+  if (abs(theta_new - theta) < eps) {
+    theta <- theta_new
+    break
+  }
+  theta <- theta_new
+}
+cat("\nL'estimation par maximum de vraisemblance est :", theta, "\n")
+```
+
+On tombe alors sur des résultats quasi identiques (différence se faisant voir à $10^{-7}$ près).
+
+On observe alors à l'issue de cet exemple que l'algorithme converge très rapidement. Dans notre cas, si on prend pour critère de convergence $|\theta_{est}-\theta|<\epsilon$ avec $\epsilon = 10^{-4}$, l'algorithme converge en $5$ itérations, ce qui illustre parfaitement la convergence quadratique de la méthode dans un cadre univarié régulier. Ce comportement est attendu : la log-vraisemblance de la Poisson tronquée est infiniment différentiable, strictement concave, et son unique maximum global est dans le bassin d'attraction de $\theta_0$.
+
+```{r}
+# ─── Graphique 1 : courbe de log-vraisemblance ──────────────────────────────
+theta_grid <- seq(0.3, 2.5, length.out = 500)
+ll_vals    <- sapply(theta_grid, loglik)
+
+plot(theta_grid, ll_vals,
+     type = "l", lwd = 2, col = "steelblue",
+     xlab = expression(theta),
+     ylab = expression(log_vrais(theta)),
+     main = "Log-vraisemblance de la loi de Poisson tronquée")
+abline(v = theta_hat, col = "red",    lty = 2, lwd = 2)
+abline(v = theta0,    col = "orange", lty = 2, lwd = 2)
+legend("topright",
+       legend = c(
+         paste("EMV = ", round(theta_hat,4)),
+         paste("theta_{0} = ", round(theta0,4))),
+       col = c("red", "orange"), lty = 2, lwd = 2)
+```
+
+```{r}
+# ─── Graphique 2 : convergence de Newton-Raphson ────────────────────────────
+theta_nr  <- theta0
+eps_nr    <- 1e-8
+max_iter  <- 100
+traj_nr   <- theta_nr
+score_traj <- abs(score(theta_nr, n, S))
+
+for (i in 1:max_iter) {
+  g         <- score(theta_nr, n, S)
+  h         <- hessian(theta_nr, n, S)
+  theta_new <- theta_nr - g / h
+  traj_nr   <- c(traj_nr, theta_new)
+  score_traj <- c(score_traj, abs(score(theta_new, n, S)))
+  if (abs(theta_new - theta_nr) < eps_nr) { theta_nr <- theta_new; break }
+  theta_nr <- theta_new
+}
+
+niter <- length(traj_nr)
+
+par(mfrow = c(1, 2))
+
+# Convergence de l
+plot(0:(niter-1), traj_nr,
+     type = "b", pch = 19, col = "purple", lwd = 2,
+     xlab = "Itération", ylab = expression(hat(theta)[i]),
+     main = "Convergence de theta")
+abline(h = theta_hat, col = "red", lty = 2)
+legend("topright", legend = paste0("EMV = ", round(theta_hat, 6)),
+       col = "red", lty = 2)
+
+# Décroissance du score en échelle log
+plot(0:(niter-1), score_traj,
+     type = "b", pch = 19, col = "darkorange", lwd = 2,
+     log  = "y",
+     xlab = "Itération", ylab = "|score(theta)| (échelle log)",
+     main = "Décroissance du score")
+
+par(mfrow = c(1, 1))
+```
+La valeur initiale $\theta_0 = \frac{S}{n} = 1.5118$ correspond à la moyenne empirique des observations.
+
+Le graphique de gauche montre que la suite $(\hat\theta_i)$ converge de manière monotone depuis $\theta_0  = 1.5118$ vers l'EMV: dès la première itération, l'algorithme se situe très proche de la solution, et les itérations suivantes ne font qu'affiner la précision au niveau des décimales. 
+
+Le graphique de droite, qui représente $|l'(\theta_i)|$ en échelle logarithmique, illustre la décroissance quadratique du résidu. On observe concrètement que le score passe de l'ordre de $10^2$ à l'itération 0 à $10^{-12}$ en 6 itérations, chaque itération multipliant approximativement le nombre de décimales correctes par deux.
+
+```{r}
+cat(sprintf("%-25s | %-15.8f | %-15.4f\n", "optimize()",      theta_hat, loglik(theta_hat)))
+cat(sprintf("%-25s | %-15.8f | %-15.4f\n", "Newton-Raphson",  theta_nr,  loglik(theta_nr)))
+cat(sprintf("\nDifférence : |theta_NR - theta_opt| = %.2e\n", abs(theta_nr - theta_hat)))
+```
+
+Les deux méthodes produisent des estimations numériquement identiques à $10^{-7}$ près. Cependant, elles sont de nature fondamentalement différente : optimize est une méthode de recherche directe (sans dérivées) adaptée aux problèmes univariés, tandis que Newton-Raphson exploite les dérivées analytiques de la log-vraisemblance pour une convergence quadratique. Pour ce problème univarié à log-vraisemblance régulière, optimize est tout à fait adéquat. Newton-Raphson devient indispensable en dimension supérieure où les méthodes de recherche directe univariées ne s'appliquent plus, ou lorsque la convergence en peu d'itérations est critique.
+
+
+
+---
+
+# Exercice 8
+
+Intéressons-nous à l’estimation des trois paramètres de la loi gamma de densité :
+
+\[
+f(x;\alpha, \sigma, p)=
+\frac{1}{\sigma \Gamma(p)}
+\left(\frac{x-\alpha}{\sigma}\right)^{p-1}
+\exp\left(-\frac{x-\alpha}{\sigma}\right)
+\]
+
+où \( \alpha \le x < +\infty \), \( \sigma > 0 \) et \( p > 2 \).
+
+---
+
+## Log-vraisemblance
+
+La log-vraisemblance correspondante s’écrit :
+
+\[
+\ell(\alpha, \sigma, p)=
+-np \log(\sigma)
+- n \log \Gamma(p)
++ (p-1)\sum_i \log(x_i - \alpha)
+- \sum_i \frac{x_i - \alpha}{\sigma}
+\]
+
+---
+
+## Équations du premier ordre
+
+Les équations de vraisemblance sont obtenues en annulant les dérivées partielles :
+
+\[
+\begin{cases}
+\frac{\partial \ell}{\partial \alpha}
+= -(p-1)\sum_i (x_i - \alpha)^{-1} + \frac{n}{\sigma} = 0 \\
+\\
+\frac{\partial \ell}{\partial \sigma}
+= -\frac{np}{\sigma} + \sum_i \frac{x_i - \alpha}{\sigma^2} = 0 \\
+\\
+\frac{\partial \ell}{\partial p}
+= -n \log(\sigma)
+- n \frac{d}{dp} \log \Gamma(p)
++ \sum_i \log(x_i - \alpha) = 0
+\end{cases}
+\]
+
+---
+
+## Remarque
+
+Ces trois équations simultanées ne peuvent pas être résolues explicitement.  
+On doit donc recourir à des **algorithmes d’optimisation numérique**.
+
+---
+
+## Contraintes sur les paramètres
+
+Les paramètres sont soumis aux contraintes suivantes :
+
+- \( \sigma > 0 \)
+- \( p > 2 \)
+- \( \alpha \le x_{\min} \)
+
+Pour lever ces contraintes, on effectue la reparamétrisation suivante :
+
+\[
+\begin{cases}
+\sigma = u^2 \\
+p = 2 + v^2 \\
+\alpha = x_{\min} - w^2
+\end{cases}
+\]
+
+où \( x_{\min} \) est la plus petite observation.
+
+On obtient ainsi un problème d’optimisation **sans contraintes**.
+
+---
+
+## Simulation des données
+
+Générer 100 observations suivant cette loi avec :
+
+\[
+\alpha = 5, \quad \sigma = 1, \quad p = 6
+\]
+
+Sous R, cela peut être réalisé avec **rgamma(100, shape = p, scale = sigma)** puis en ajoutant la translation $\alpha$=5.
+
+Utiliser ensuite l’algorithme du simplexe de Nelder-Mead pour maximiser la log-vraisemblance en partant des valeurs initiales $\alpha = x_{min} − 0.01^2$, $\sigma = 4$ et $p = 3$, ce qui correspond à $w = 0.01$, $u = 2$ et $v = 1$.
+Pour cet algorithme, les dérivées premières et secondes de la fonction de logvraisemblance *ne sont pas requises*. On minimise directement moins la log-vraisemblance, ce qui constitue un avantage lorsque les dérivées sont difficiles à calculer, comme c’est le cas ici.
+
+---
+
+```{r}
+n <- 100
+alpha <- 5
+sigma <- 1
+p <- 6
+
+x <- rgamma(n, shape = p, scale = sigma) + alpha
+x_min = min(x)
+```
+
+```{r}
+# On minimise l'opposé de la log-vraisemblance
+neg_log_vraisemblance <- function(params, data, x_min_val) {
+  u     <- params[1]
+  v     <- params[2]
+  w     <- params[3]
+  sigma <- u^2
+  p     <- 2 + v^2
+  alpha <- x_min_val - w^2
+
+  # Garde numérique : sigma > 0 et tous (x_i - alpha) > 0
+  diffs <- data - alpha
+  if (sigma <= 0 || any(diffs <= 0)) return(1e10)
+
+  n_obs <- length(data)
+  l <- -n_obs * p * log(sigma) -
+        n_obs * lgamma(p) +
+        (p - 1) * sum(log(diffs)) -
+        sum(diffs / sigma)
+
+  return(-l)
+}
+```
+
+```{r}
+par_init <- c(u = 2, v = 1, w = 0.01)
+res_nm <- optim(par = par_init,
+                fn = neg_log_vraisemblance,
+                data = x,
+                x_min_val = x_min,
+                method = "Nelder-Mead")
+u_opt <- res_nm$par[1]
+v_opt <- res_nm$par[2]
+w_opt <- res_nm$par[3]
+```
+
+```{r}
+cat("Convergence       :", res_nm$convergence,
+    ifelse(res_nm$convergence == 0, "(succès)", "(non convergé)"), "\n")
+cat("Valeur -l(theta_chap)     :", res_nm$value, "\n")
+cat("Évaluations de f  :", res_nm$counts["function"], "\n\n")
+
+sigma_hat <- u_opt^2
+p_hat     <- 2 + v_opt^2
+alpha_hat <- x_min - w_opt^2
+
+cat(sprintf("%-10s | %-12s | %-12s | %-12s\n",
+            "Paramètre", "Vrai", "Estimé", "Écart"))
+cat(sprintf("%-10s | %-12.6f | %-12.6f | %-12.6f\n",
+            "alpha", alpha, alpha_hat, abs(alpha - alpha_hat)))
+cat(sprintf("%-10s | %-12.6f | %-12.6f | %-12.6f\n",
+            "sigma", sigma, sigma_hat, abs(sigma - sigma_hat)))
+cat(sprintf("%-10s | %-12.6f | %-12.6f | %-12.6f\n",
+            "p", p, p_hat, abs(p - p_hat)))
+```
+
+```{r}
+# Grille de valeurs pour la densité
+x_grid  <- seq(min(x) * 0.95, max(x) * 1.05, length.out = 500)
+
+# Densité gamma : f(x; alpha, sigma, p)
+dgamma_shifted <- function(x_val, alpha_v, sigma_v, p_v) {
+  z <- (x_val - alpha_v) / sigma_v
+  ifelse(z > 0,
+         dgamma(z, shape = p_v, rate = 1) / sigma_v,
+         0)
+}
+
+dens_true <- dgamma_shifted(x_grid, alpha, sigma, p)
+dens_est  <- dgamma_shifted(x_grid, alpha_hat, sigma_hat, p_hat)
+
+hist(x, probability = TRUE, breaks = 20,
+     col  = "gold", border = "white",
+     main = "Loi Gamma — Densité réelle vs estimée",
+     xlab = "x", ylab = "Densité")
+lines(x_grid, dens_true, col = "blue", lwd = 2.5)
+lines(x_grid, dens_est,  col = "red",       lwd = 2.5, lty = 2)
+legend("topright",
+       legend = c(
+         "Densité avec les valeurs réelles",
+         "Densité avec les valeurs estimées"),
+       col = c("blue", "red"), lwd = 2.5, lty = c(1, 2))
+```
+
+La superposition des densités réelle (bleue) et estimée (rouge pointillée) sur l'histogramme permet d'évaluer visuellement la qualité de l'ajustement. En l'occurence, les deux courbes se suivent avec $n=100$ : cela confirme que Nelder-Mead, bien qu'il ignore les dérivées de la log-vraisemblance, parvient à localiser le maximum global dans un espace de dimension 3 grâce à la régularité de la vraisemblance gamma. 
+Le recours à Nelder-Mead est ici justifié : les dérivées partielles de $l$ par rapport à $p$ font intervenir la dérivée de $log(\Gamma(p))$, difficile à manipuler analytiquement avec la reparamétrisation $p=2+v^2$.
+
+
+
+---
+
+# Exercice 9
+
+De nombreux problèmes d’estimation font intervenir des **données manquantes**.  
+Une approche générale de ces problèmes peut être développée en associant la méthode du **maximum de vraisemblance** avec un algorithme particulier appelé **algorithme EM**.
+
+---
+
+## Modèle multinomial
+
+Considérons une variable multinomiale :
+
+\[
+x = (x_1,x_2,x_3,x_4,x_5)'
+\]
+
+de loi :
+
+\[
+M(N,p_1,p_2,p_3,p_4,p_5)
+\]
+
+où les probabilités dépendent d’un paramètre \(\pi\) de la façon suivante :
+
+\[
+p_1=\frac12
+\]
+
+\[
+p_2=\frac{\pi}{4}
+\]
+
+\[
+p_3=\frac{1-\pi}{4}
+\]
+
+\[
+p_4=\frac{1-\pi}{4}
+\]
+
+\[
+p_5=\frac{\pi}{4}
+\]
+
+Ce type de modèle est notamment utilisé en **génétique des populations**.
+
+---
+
+## Vraisemblance
+
+Étant donnée une observation :
+
+\[
+(x_1,x_2,x_3,x_4,x_5)'
+\]
+
+la vraisemblance s’écrit :
+
+\[
+L(\pi)\propto
+\left(\frac12\right)^{x_1}
+\left(\frac{\pi}{4}\right)^{x_2}
+\left(\frac{1-\pi}{4}\right)^{x_3}
+\left(\frac{1-\pi}{4}\right)^{x_4}
+\left(\frac{\pi}{4}\right)^{x_5}
+\]
+
+avec un coefficient de proportionnalité égal à :
+
+\[
+\frac{N!}{x_1!x_2!x_3!x_4!x_5!}
+\]
+
+La log-vraisemblance est donc :
+
+\[
+\ell(\pi)=
+Cste
++x_1\log\left(\frac12\right)
++x_2\log\left(\frac{\pi}{4}\right)
++x_3\log\left(\frac{1-\pi}{4}\right)
++x_4\log\left(\frac{1-\pi}{4}\right)
++x_5\log\left(\frac{\pi}{4}\right)
+\]
+
+En dérivant :
+
+\[
+4\frac{d\ell}{d\pi}(\pi)
+=
+\frac{x_2+x_5}{\pi}
+-
+\frac{x_3+x_4}{1-\pi}
+\]
+
+On en déduit l’estimateur du maximum de vraisemblance :
+
+\[
+\hat{\pi}
+=
+\frac{x_2+x_5}{x_2+x_3+x_4+x_5}
+\]
+
+---
+
+## Données incomplètes
+
+Supposons maintenant qu’au lieu d’observer :
+
+\[
+(x_1,x_2,x_3,x_4,x_5)'
+\]
+
+on observe :
+
+\[
+(y_1,y_2,y_3,y_4)'
+\]
+
+avec :
+
+\[
+y_1=x_1+x_2
+\]
+
+\[
+y_2=x_3
+\]
+
+\[
+y_3=x_4
+\]
+
+\[
+y_4=x_5
+\]
+
+On ne dispose donc plus des données complètes permettant d’estimer directement \(\pi\).
+
+---
+
+## Principe de l’algorithme EM
+
+L’estimation peut néanmoins être obtenue grâce à l’algorithme **EM** :
+
+### Étape 1 : E-step
+
+Étant donnée une valeur courante \(\pi_i\), estimer les données complètes.
+
+Comme \(x_3\), \(x_4\) et \(x_5\) sont observées, il suffit d’estimer \(x_1\) et \(x_2\) :
+
+\[
+\hat{x}_1
+=
+y_1
+\frac{1/2}{1/2+\pi_i/4}
+\]
+
+\[
+\hat{x}_2
+=
+y_1
+\frac{\pi_i/4}{1/2+\pi_i/4}
+\]
+
+---
+
+### Étape 2 : M-step
+
+Utiliser les données complètes estimées pour calculer :
+
+\[
+\pi_{i+1}
+=
+\frac{\hat{x}_2+y_4}{\hat{x}_2+y_2+y_3+y_4}
+\]
+
+---
+
+### Étape 3
+
+Répéter les étapes précédentes jusqu’à convergence.
+
+Le critère de convergence choisi est :
+
+\[
+|\pi_{i+1}-\pi_i|<\varepsilon
+\]
+
+avec :
+
+\[
+\varepsilon=10^{-7}
+\]
+
+---
+
+## Application numérique
+
+Implémenter l’algorithme pour les données incomplètes suivantes :
+
+\[
+y_1=125,\quad y_2=18,\quad y_3=20,\quad y_4=34
+\]
+
+et la valeur initiale :
+
+\[
+\pi_0=0.5
+\]
+
+On adoptera le critère :
+
+\[
+|\pi_{i+1}-\pi_i|<10^{-7}
+\]
+
+```{r}
+# ─── Données et initialisation ──────────────────────────────────────────────
+y1 <- 125; y2 <- 18; y3 <- 20; y4 <- 34
+N  <- y1 + y2 + y3 + y4   
+
+pi_val <- 0.5              
+eps    <- 1e-7
+diff   <- 1
+
+# Suivi de la trajectoire
+traj_pi   <- pi_val
+traj_diff <- numeric(0)
+iter      <- 0
+
+# ─── Boucle EM ──────────────────────────────────────────────────────────────
+while (diff > eps) {
+
+  # Étape E : estimation des données complètes x1 et x2
+  denom  <- 1/2 + pi_val / 4
+  x2_est <- y1 * (pi_val / 4) / denom   # x2
+  x1_est <- y1 * (1/2)       / denom    # x1 (pour information)
+  # x3, x4, x5 directement observés via y2, y3, y4
+
+  # Étape M : mise à jour de pi
+  pi_new <- (x2_est + y4) / (x2_est + y2 + y3 + y4)
+
+  diff     <- abs(pi_new - pi_val)
+  pi_val   <- pi_new
+  iter     <- iter + 1L
+  traj_pi  <- c(traj_pi, pi_val)
+  traj_diff <- c(traj_diff, diff)
+}
+
+
+# ─── Vérification par optimize() ─────────────────────────────────────────────
+# Log-vraisemblance des données incomplètes
+log_lik_obs <- function(p) {
+  if (p <= 0 || p >= 1) return(-Inf)
+  y1 * log(1/2 + p/4) + y2 * log((1-p)/4) +
+    y3 * log((1-p)/4) + y4 * log(p/4)
+}
+
+res_opt <- optimize(log_lik_obs, interval = c(1e-6, 1 - 1e-6), maximum = TRUE)
+
+
+cat("Nombre d'itérations:", iter, "\n")
+cat(sprintf("%-20s : %.8f\n", "EM",         pi_val))
+cat(sprintf("%-20s : %.8f\n", "optimize()", res_opt$maximum))
+cat(sprintf("%-20s : %.8f\n", "Différence", abs(pi_val - res_opt$maximum)))
+```
+
+L'algorithme converge en 8 d'itérations depuis $\pi=0.5$ vers $\hat\pi \simeq 0.627$, ce qui illustre une propriété fondamentale de l'EM : dans les modèles exponentiels réguliers comme le multinomial, la convergence est garantie et globale. La vérification via *optimize()* confirme que l'EM a bien convergé vers le maximum global de la log-vraisemblance des données incomplètes, avec un écart inférieur à $10^{-8}$.
+
+```{r}
+# Évolution de pi_i
+plot(0:iter, traj_pi,
+     type = "b", pch = 19, col = "steelblue", lwd = 2,
+     xlab = "Itération i", ylab = expression(hat(pi)[i]),
+     main = expression("Convergence de " * hat(pi)[i]))
+abline(h = pi_val, col = "red", lty = 2)
+legend("bottomright",
+       legend = paste0("pi_hat = ", round(pi_val, 6)),
+       col = "red", lty = 2)
+
+# |π_{i+1} - π_i| en échelle log
+plot(1:iter, traj_diff,
+     type = "b", pch = 19, col = "darkorange", lwd = 2,
+     log  = "y",
+     xlab = "Itération i",
+     ylab = expression("|" * hat(pi)[i+1] - hat(pi)[i] * "|" ~ "(log)"),
+     main = "Vitesse de convergence")
+abline(h = eps, col = "red", lty = 2)
+legend("topright",
+       legend = paste0("eps = ", eps),
+       col = "red", lty = 2)
+```
+
+Le graphique de convergence de $\hat \pi_i$ converge rapidement de façon monotone et croissante depuis 0.5 vers $\hat\pi \simeq 0.627$. Chaque itération semble améliorer l'ajustement.
+Le graphique de vitesse de convergence révèle que la décroissance de $|\hat \pi_{i+1} - \hat \pi_{i}|$ est linéaire en échelle logarithmique. C'est la signature d'une convergence linéaire (géométrique), contrairement à la convergence quadratique de Newton-Raphson.
+
+
+
+---
+
+# Exercice 10
+
+On s’intéresse à l’estimation des **cinq paramètres** du mélange de deux lois normales univariées.
+
+La densité du mélange est donnée par :
+
+\[
+f(x)=pf_1(x)+(1-p)f_2(x)
+\]
+
+avec :
+
+\[
+f_i(x)=\frac{1}{\sqrt{2\pi}\sigma_i}
+\exp\left(
+-\frac{(x-\mu_i)^2}{2\sigma_i^2}
+\right),
+\quad i=1,2
+\]
+
+où :
+
+- \(p\) est la proportion du premier groupe,
+- \(\mu_1,\mu_2\) sont les moyennes,
+- \(\sigma_1^2,\sigma_2^2\) sont les variances.
+
+---
+
+## Log-vraisemblance
+
+Étant donné un échantillon \(x_1,\dots,x_n\), la log-vraisemblance est :
+
+\[
+\ell(\mu_1,\mu_2,\sigma_1,\sigma_2,p)
+=
+\sum_{i=1}^{n}
+\log\left(
+pf_1(x_i)+(1-p)f_2(x_i)
+\right)
+\]
+
+En annulant les dérivées, on obtient :
+
+\[
+\hat p=
+\frac1n\sum_i \hat P(C_1|x_i)
+\]
+
+\[
+\hat\mu_j=
+\frac{\sum_i \hat P(C_j|x_i)x_i}
+{\sum_i \hat P(C_j|x_i)}
+\quad (j=1,2)
+\]
+
+\[
+\hat\sigma_j^2=
+\frac{\sum_i \hat P(C_j|x_i)(x_i-\hat\mu_j)^2}
+{\sum_i \hat P(C_j|x_i)}
+\quad (j=1,2)
+\]
+
+où :
+
+\[
+\hat P(C_1|x_i)=
+\hat p\frac{f_1(x_i)}{f(x_i)}
+\]
+
+et :
+
+\[
+\hat P(C_2|x_i)=1-\hat P(C_1|x_i)
+\]
+
+Ces quantités représentent les **probabilités a posteriori** d’appartenance aux deux composantes du mélange.
+
+---
+
+## Algorithme EM
+
+Comme dans l’exercice précédent, on utilise l’algorithme **EM**.
+
+### Étape 1 : E-step
+
+Étant données les valeurs courantes de :
+
+\[
+p,\mu_1,\mu_2,\sigma_1,\sigma_2
+\]
+
+calculer :
+
+\[
+\hat P(C_1|x_i),\quad \hat P(C_2|x_i)
+\]
+
+---
+
+### Étape 2 : M-step
+
+Mettre à jour :
+
+\[
+p,\mu_1,\mu_2,\sigma_1^2,\sigma_2^2
+\]
+
+en injectant les probabilités a posteriori dans les formules précédentes.
+
+---
+
+### Étape 3
+
+Répéter jusqu’à convergence.
+
+Le critère de convergence retenu est :
+
+\[
+\|\theta^{(k+1)}-\theta^{(k)}\|<10^{-4}
+\]
+
+où \(\theta\) désigne le vecteur des paramètres.
+
+---
+
+## Génération des données
+
+Générer **50 observations** selon le mélange :
+
+\[
+f(x)=pf_1(x)+(1-p)f_2(x)
+\]
+
+avec :
+
+\[
+p=0.4,\quad \mu_1=0,\quad \mu_2=3
+\]
+
+\[
+\sigma_1^2=0.5,\quad \sigma_2^2=1
+\]
+
+---
+
+## Valeurs initiales
+
+Initialiser l’algorithme avec :
+
+\[
+p_0=0.2
+\]
+
+\[
+\mu_1^{(0)}=1,\quad \mu_2^{(0)}=2
+\]
+
+\[
+(\sigma_1^{(0)})^2=1,\quad (\sigma_2^{(0)})^2=0.5
+\]
+
+---
+
+## Représentation graphique
+
+Représenter sur un même graphique :
+
+- la **densité réelle**
+- la **densité estimée**
+
+---
+
+## Comparaison avec d’autres méthodes
+
+Résoudre également le problème à l’aide des algorithmes :
+
+- **simplexe de Nelder-Mead**
+- **quasi-Newton BFGS**
+- **gradients conjugués**
+
+avec évaluation du gradient et de la hessienne par **différences finies**, à l’aide de la fonction *optim()*
+Comparer les résultats obtenus avec ceux obtenus par l’algorithme EM.
+
+
+```{r}
+# ─── Données et initialisation ───────────────────────────────────────────────
+set.seed(50)
+n <- 50
+p_true <- 0.4
+mu1_true <- 0
+mu2_true <- 3
+s1_true <- sqrt(0.5)
+s2_true <- 1
+comp = rbinom(n, 1, 1 - p_true)
+x <-  ifelse(comp == 0, rnorm(n, mu1_true, s1_true), rnorm(n, mu2_true, s2_true))
+p <- 0.2
+mu1 <- 1
+mu2 <- 2
+s1_sq <- 1
+s2_sq <- 0.5
+epsilon <- 1e-4
+diff <- 1
+
+# ─── Boucle EM ──────────────────────────────────────────────────────────────
+traj_params <- matrix(c(p, mu1, mu2, s1_sq, s2_sq), nrow = 1)
+colnames(traj_params) <- c("p", "mu1", "mu2", "s1_sq", "s2_sq")
+traj_diff <- numeric(0)
+iter <- 0
+while(diff > epsilon) {
+  params_old <- c(p, mu1, mu2, s1_sq, s2_sq)
+  
+  # Étape E :
+  f1 <- dnorm(x, mu1, sqrt(s1_sq))
+  f2 <- dnorm(x, mu2, sqrt(s2_sq))
+  f <- p * f1 + (1 - p) * f2
+  post1 <- (p * f1) / f
+  post2 <- 1 - post1
+
+  # Étape M :
+  n1 <- sum(post1)
+  n2 <- sum(post2)
+  p <- n1 / n
+  mu1 <- sum(post1 * x) / n1
+  mu2 <- sum(post2 * x) / n2
+  s1_sq <- sum(post1 * (x - mu1)^2) / n1
+  s2_sq <- sum(post2 * (x - mu2)^2) / n2
+  params_new <- c(p, mu1, mu2, s1_sq, s2_sq)
+  diff <- sqrt(sum((params_new - params_old)^2))
+  
+  traj_params <- rbind(traj_params, params_new)
+  traj_diff   <- c(traj_diff, diff)
+  iter        <- iter + 1
+}
+
+# ─── Visualisation ───────────────────────────────────────────────────────────
+hist(x, prob = TRUE, col = "lightgrey", main = "Densité réelle vs estimée", ylab="densité")
+curve(p_true*dnorm(x, mu1_true, s1_true) + (1-p_true)*dnorm(x, mu2_true, s2_true),
+add = TRUE, col = "blue", lwd = 2) # Réelle
+curve(p*dnorm(x, mu1, sqrt(s1_sq)) + (1-p)*dnorm(x, mu2, sqrt(s2_sq)),
+add = TRUE, col = "red", lty = 2, lwd = 2) # Estimée
+legend("topright", legend = c("Réelle", "EM"), col = c("blue", "red"), lty = 1:2)
+```
+
+L'échantillon de $n=50$ observations est généré d'un mélange à deux composantes normales séparées de $|\mu_2-\mu_1|= 3$ unités. Cette séparation rend les composantes identifiables: les deux populations se chevauchent peu et l'EM devrait converger sans ambiguïté vers le maximum global. On peut voir ça sur le graphique des densités où il y a deux pics distincts.
+Cependant avec $n=50$ observations, on peut observer de la variance dans les estimations. Avec $n$ plus grand, on devrait pouvoir réduire cela.
+La superposition des deux courbes sur l'histogramme illustre la qualité de l'ajustement : la densité estimée (rouge, pointillée) et la densité vraie (bleue, pleine) suivent la même tendance, avec de légers écarts possible sur les queues dû à la taille de l'échantillon. Ce graphique confirme visuellement que l'EM a correctement séparé les deux composantes.
+
+```{r}
+par(mar = c(5, 4, 4, 8))
+matplot(0:iter, traj_params, type = "l", lwd = 2,
+        col = c("blue", "red", "green", "gold", "darkorange"),
+        lty = 1, xlab = "Itération", ylab = "Valeur",
+        main = "Convergence des paramètres (EM)")
+legend("topright", colnames(traj_params),inset = c(-0.25, 0),
+       col = c("blue", "red", "green", "gold", "darkorange"),
+       lwd = 2, cex = 0.8, xpd = TRUE, bty = "n")
+
+plot(1:iter, traj_diff, type = "b", lwd = 2, col = "purple",
+     log = "y", xlab = "Itération",
+     ylab = "Distance euclidienne (log)",
+     main = "Vitesse de convergence (EM)")
+```
+
+Si on fixe notre critère de convergence à $|param_{est}-param_{réel}|<10^{-2}$, alors l'EM converge en à peu près 10 d'itérations depuis l'initialisation. La convergence semble linéaire à partir de là, ce qui montre la propriété de l'EM, dont la vitesse est gouvernée par la fraction d'information manquante. Plus les composantes se chevauchent, plus l'information manquante est grande et plus la convergence est lente.
+
+
+
+```{r}
+# ─── Fonctions ───────────────────────────────────────────────────────────────
+
+# La log-vraisemblance négative pour optim()
+# Renvoie Inf si (p dans [0,1], variances > 0) n'est pas vrai
+neg_log_lik <- function(theta, x) {
+  p <- theta[1]
+  mu1 <- theta[2]
+  mu2 <- theta[3]
+  s1_sq <- theta[4]
+  s2_sq <- theta[5]
+  
+  if(p < 0 || p > 1 || s1_sq <= 1e-6 || s2_sq <= 1e-6) return(Inf)
+  
+  f1 <- dnorm(x, mean = mu1, sd = sqrt(s1_sq))
+  f2 <- dnorm(x, mean = mu2, sd = sqrt(s2_sq))
+  densite <- p * f1 + (1 - p) * f2
+  
+  if(any(densite <= 0)) return(Inf)
+  
+  return(-sum(log(densite)))
+}
+# EM
+run_em <- function(start_par, x, maxit=1000, epsilon=1e-4) {
+  p <- start_par[1]
+  mu1 <- start_par[2]
+  mu2 <- start_par[3]
+  s1_sq <- start_par[4]
+  s2_sq <- start_par[5]
+  
+  for(i in 1:maxit) {
+    
+    # Etape E
+    f1 <- dnorm(x, mu1, sqrt(s1_sq))
+    f2 <- dnorm(x, mu2, sqrt(s2_sq))
+    num <- p * f1
+    den <- num + (1 - p) * f2
+    den[den == 0] <- 1e-10
+    post1 <- num / den
+    post2 <- 1 - post1
+    
+    # Etape M
+    n1 <- sum(post1)
+    n2 <- sum(post2)
+    if(n1 < 1e-6 || n2 < 1e-6) return(list(counts = maxit, val = Inf))
+    
+    p_new <- n1 / length(x)
+    mu1_new <- sum(post1 * x) / n1
+    mu2_new <- sum(post2 * x) / n2
+    s1_sq_new <- sum(post1 * (x - mu1)^2) / n1
+    s2_sq_new <- sum(post2 * (x - mu2)^2) / n2
+    
+    # Condition d'arrêt
+    par_new <- c(p_new, mu1_new, mu2_new, s1_sq_new, s2_sq_new)
+    par_old <- c(p, mu1, mu2, s1_sq, s2_sq)
+    
+    if(sqrt(sum((par_new - par_old)^2)) < epsilon) {
+      return(list(counts = i))
+    }
+    p <- p_new; mu1 = mu1_new; mu2 = mu2_new; s1_sq = s1_sq_new; s2_sq = s2_sq_new
+  }
+  return(list(counts = maxit))
+}
+```
+
+```{r}
+# ─── Simulation et performance ───────────────────────────────────────────────
+
+N_sim <- 50
+res_em <- numeric(N_sim)
+res_bfgs <- numeric(N_sim)
+res_cg <- numeric(N_sim)
+res_nm <- numeric(N_sim)
+ctrl <- list(maxit = 1000)
+
+for(i in 1:N_sim) {
+  # On part d'un point de départ valide
+  valid <- FALSE
+  while(!valid) {
+    s_p <- runif(1, 0.2, 0.8)
+    s_mu <- runif(2, min(x), max(x))
+    s_sig <- runif(2, 0.5, 2)
+    start_vec <- c(s_p, s_mu, s_sig)
+    if(neg_log_lik(start_vec, x) < Inf) valid = TRUE
+  }
+  
+  # 1. EM
+  res_em[i] <- run_em(start_vec, x)$counts
+  # 2. Nelder-Mead
+  try_nm <- try(optim(start_vec, neg_log_lik, x=x, 
+                      method="Nelder-Mead", control=ctrl), silent=TRUE)
+  res_nm[i] <- ifelse(inherits(try_nm, "try-error") 
+                      || try_nm$convergence != 0, Inf, try_nm$counts[1])
+  # 3. BFGS
+  try_bfgs <- try(optim(start_vec, neg_log_lik, x=x, 
+                        method="BFGS", control=ctrl), silent=TRUE)
+  res_bfgs[i] <- ifelse(inherits(try_bfgs, "try-error") 
+                        || try_bfgs$convergence != 0, Inf, try_bfgs$counts[1])
+  # 4. CG
+  try_cg <- try(optim(start_vec, neg_log_lik, x=x, 
+                      method="CG", control=ctrl), silent=TRUE)
+  res_cg[i] <- ifelse(inherits(try_cg, "try-error") 
+                      || try_cg$convergence != 0, Inf, try_cg$counts[1])
+}
+```
+
+```{r}
+tracer_profil_performance <- function(s_em, s_nm, s_bfgs, s_cg) {
+  min_perf <- pmin(s_em, s_nm, s_bfgs, s_cg, na.rm = TRUE)
+  
+  r_em <- s_em / min_perf
+  r_nm <- s_nm / min_perf
+  r_bfgs <- s_bfgs / min_perf
+  r_cg <- s_cg / min_perf
+  r_em[is.na(r_em)] <- Inf; r_nm[is.na(r_nm)] = Inf
+  r_bfgs[is.na(r_bfgs)] <- Inf; r_cg[is.na(r_cg)] = Inf
+  
+  valeurs_finies <- c(r_em[is.finite(r_em)], r_nm[is.finite(r_nm)],
+                      r_bfgs[is.finite(r_bfgs)], r_cg[is.finite(r_cg)])
+  
+  R_max <- if(length(valeurs_finies) > 0) max(valeurs_finies) else 2
+  x_seq <- exp(seq(log(1), log(R_max), length.out = 1000))
+  calc_p <- function(tau, ratios) mean(ratios <= tau)
+  
+  plot(x_seq, sapply(x_seq, calc_p, ratios = r_em), type = "s", lwd = 3, col = "blue",
+       log = "x", xlim = c(1, R_max), ylim = c(0, 1),
+       xlab = "Ratio de performance tau (log)", ylab = "Probabilité de succès",
+       main = "Performance : EM vs Optimiseurs (Mélange Gaussien)")
+  lines(x_seq, sapply(x_seq, calc_p, ratios = r_bfgs), col = "red", lwd = 2)
+  lines(x_seq, sapply(x_seq, calc_p, ratios = r_nm), col = "gold", lwd = 2)
+  lines(x_seq, sapply(x_seq, calc_p, ratios = r_cg), col = "green", lwd = 2)
+  legend("bottomright", legend = c("EM", "BFGS", "Nelder-Mead", "CG"),
+  col = c("blue", "red", "gold", "green"), lty = c(1, 2, 4, 5), lwd = 2)
+  grid()
+}
+
+tracer_profil_performance(res_em, res_nm, res_bfgs, res_cg)
+```
+
+Le profil de performance compare les quatre méthodes sur 50 conditions initiales aléatoires valides tirées dans l'espace des paramètres. On peut observer plusieurs points:
+
+• Nelder-Mead présente une bonne robustesse, car il nécessite pas de calculer le gradient, mais un coût par problème nettement supérieur, visible par un seuil $R_{max}$ le plus à droite dans notre graphique.
+
+• CG quant à lui, sa courbe monte lentement et présente à terme la plus petite probabilité de succès. En effet, sans mémoire de la courbure et avec des directions conjuguées peinent à s'adapter à 5 paramètres corrélés, la méthode n'est donc pas optimale pour notre problème.
+
+• BFGS est une méthode robuste quand il converge, seulement, dans notre problème, les gradients numériques peuvent conduire BFGS vers des points selle ou des maxima locaux, réduisant sa robustesse par rapport au contexte des exercices 1–5. Elle reste néanmoins meilleure que CG tout le long, mais moins bon que Nelder-Mead à terme.
+
+• L'EM bénéficie d'un avantage structurel décisif sur ce problème : chaque itération nécessite aucun calcul de gradient ni de Hessienne, et la garantie d'ascension monotone de la vraisemblance lui confère de la robustesse face aux conditions initiales. Sa courbe atteint rapidement une probabilité de succès proche de $100\%$.
+
+Ainsi notre exercice illustre un principe général : l'EM est la méthode naturelle pour les modèles à données manquantes car il exploite directement la structure latente du problème, là où les optimiseurs génériques traitent la log-vraisemblance et se risquent à empirer les résultats.
+
+
+
+---
+
+# Exercice 11
+
+Un modèle utilisé en **Biochimie** (entre autres) s’écrit :
+
+\[
+y=\frac{\theta_1 x}{\theta_2+x}
+\]
+
+où \(x\) et \(y\) sont des concentrations de produits chimiques lorsque la réaction est à l’équilibre.
+
+On souhaite estimer les paramètres \(\theta_1\) et \(\theta_2\) à partir d’observations de valeurs prises par \(x\) et \(y\).
+
+---
+
+## Régression non linéaire
+
+Ici, la fonction de régression est **non linéaire** en \(\theta_1\) et \(\theta_2\).
+
+Diverses méthodes ont été proposées pour linéariser le modèle afin d’utiliser la régression linéaire classique.
+
+Par exemple :
+
+\[
+\frac{1}{y}
+=
+\frac{1}{\theta_1}
++
+\frac{\theta_2}{\theta_1}\frac{1}{x}
+\]
+
+La régression linéaire de \(1/y\) sur \(1/x\) fournit alors des estimations de \(\theta_1\) et \(\theta_2\).
+
+Cependant, ces méthodes sont aujourd’hui **obsolètes**, car il est possible d’utiliser directement des méthodes d’optimisation numérique.
+
+---
+
+## Méthodes d’optimisation possibles
+
+On peut utiliser par exemple :
+
+- la méthode du **simplexe de Nelder-Mead**
+- la méthode de la **plus grande pente**
+- la méthode de **Newton-Raphson**
+
+Dans le cas d’un critère de moindres carrés, les calculs peuvent être simplifiés grâce à la matrice :
+
+\[
+S=
+\begin{pmatrix}
+\frac{\partial f_1}{\partial \theta_1} & \cdots & \frac{\partial f_1}{\partial \theta_m} \\
+\vdots & \ddots & \vdots \\
+\frac{\partial f_n}{\partial \theta_1} & \cdots & \frac{\partial f_n}{\partial \theta_m}
+\end{pmatrix}
+\]
+
+où :
+
+\[
+f_i = y_i - h_i(\theta)
+\]
+
+---
+
+## Critère des moindres carrés
+
+Le critère d’ajustement est :
+
+\[
+Q=\sum_i (y_i-h_i(\theta))^2=\sum_i f_i^2
+\]
+
+Le gradient s’écrit :
+
+\[
+\frac{\partial Q}{\partial \theta_k}
+=
+\sum_i 2f_i\frac{\partial f_i}{\partial \theta_k}
+\]
+
+soit sous forme matricielle :
+
+\[
+g=2S'f
+\]
+
+La hessienne peut être approchée par :
+
+\[
+H\approx 2S'S
+\]
+
+---
+
+## Algorithme de Gauss-Newton
+
+La mise à jour des paramètres est alors :
+
+\[
+\theta_{i+1}
+=
+\theta_i-(S'S)^{-1}S'f
+\]
+
+Cette formule constitue l’algorithme de **Gauss-Newton**.
+
+---
+
+## Algorithme de Levenberg-Marquardt
+
+Une amélioration proposée par Levenberg consiste à utiliser :
+
+\[
+\theta_{i+1}
+=
+\theta_i-(\lambda I_m+S'S)^{-1}S'f
+\]
+
+où :
+
+- \(\lambda\) est un paramètre d’ajustement,
+- \(I_m\) est la matrice identité.
+
+Cette méthode combine :
+
+- la robustesse de la descente de gradient,
+- la rapidité de Newton-Raphson.
+
+Elle est connue sous le nom d’algorithme de **Levenberg-Marquardt**.
+
+---
+
+## Implémentation sous R
+
+Sous R :
+
+- l’algorithme de **Gauss-Newton** est implémenté par *nls()*
+- la méthode de Levenberg-Marquardt est implémentée par : *nls.lm()*
+
+---
+
+## Données observées
+
+Les observations disponibles sont :
+
+| \(x\) | \(y\) |
+|---:|---:|
+| 84.6 | 12.0 |
+| 83.9 | 12.5 |
+| 148.2 | 17.2 |
+| 147.8 | 16.7 |
+| 463.9 | 28.3 |
+| 463.8 | 26.9 |
+| 964.1 | 37.6 |
+| 967.6 | 35.8 |
+| 1925.0 | 38.5 |
+| 1900.0 | 39.9 |
+
+---
+
+## Travail demandé
+
+Ajuster le modèle :
+
+\[
+y=\frac{\theta_1 x}{\theta_2+x}
+\]
+
+1. à l’aide de l’algorithme de **Gauss-Newton**
+2. à l’aide de l’algorithme de **Levenberg-Marquardt**
+
+en partant des conditions initiales :
+
+\[
+\theta_1=10,\quad \theta_2=50
+\]
+
+Comparer les résultats obtenus ainsi que la vitesse de convergence des deux méthodes.
+
+```{r}
+#install.packages("minpack.lm")
+library(minpack.lm)
+```
+
+```{r}
+# Données
+x <- c(84.6, 83.9, 148.2, 147.8, 463.9, 463.8, 964.1, 967.6, 1925.0, 1900.0)
+y <- c(12.0, 12.5, 17.2, 16.7, 28.3, 26.9, 37.6, 35.8, 38.5, 39.9)
+donnees = data.frame(x = x, y = y)
+# Conditions initiales
+theta_init = list(theta1 = 10, theta2 = 50)
+
+# Gauss-Newton
+fit_gn = nls(y ~ (theta1 * x) / (theta2 + x), 
+             data = donnees, start = theta_init)
+
+# Levenberg-Marquardt 
+fit_lm = nlsLM(y ~ (theta1 * x) / (theta2 + x),
+               data = donnees, start = theta_init)
+
+
+cat(sprintf("%-12s | %-15s | %-15s\n", "Paramètre", "Gauss-Newton", "Lev.-Marquardt"))
+cat(sprintf("%-12s | %-15.6f | %-15.6f\n", "theta1 (Vmax)", 
+            coef(fit_gn)[1], coef(fit_lm)[1]))
+cat(sprintf("%-12s | %-15.6f | %-15.6f\n", "theta2 (KM)",   
+            coef(fit_gn)[2], coef(fit_lm)[2]))
+cat(sprintf("%-12s | %-15.6f | %-15.6f\n", "RSS",
+            sum(residuals(fit_gn)^2), sum(residuals(fit_lm)^2)))
+cat("\n")
+print(summary(fit_gn))
+print(summary(fit_lm))
+```
+
+```{r}
+cat("--- Gauss-Newton ---\n")
+print(confint(fit_gn))
+cat("--- Levenberg-Marquardt ---\n")
+print(confint(fit_lm))
+```
+
+Les deux algorithmes convergent vers des estimations quasi-identiques depuis le même point de départ $(\theta_1^{(0)}=10, \theta_2^{(0)}=50)$, en plus de partager la quasi même intervalle de confiance. Cela illustre que Gauss-Newton et Levenberg-Marquardt sont équivalents en terme de convergence
+
+
+
+```{r}
+# Ajustement Michaelis-Menten
+plot(donnees$x, donnees$y,
+     main = "Ajustement Michaelis-Menten",
+     xlab = "Concentration x",
+     ylab = "Vitesse de réaction y",
+     pch = 16, col = "black")
+x_seq <- seq(0, max(x) * 1.05, length.out = 500)
+lines(x_seq, predict(fit_gn,  newdata = list(x = x_seq)),
+      col = "blue", lwd = 2)
+lines(x_seq, predict(fit_lm,  newdata = list(x = x_seq)),
+      col = "red",       lwd = 2, lty = 2)
+text(500, coef(fit_lm)[1] * 1.02,
+     labels = paste0("Vmax = ", round(coef(fit_lm)[1], 2)),
+     col = "grey40", cex = 0.85)
+legend("bottomright",
+       legend = c("Données", "Gauss-Newton", "Lev.-Marquardt"),
+       col    = c("black", "blue", "red"),
+       pch    = c(16, NA, NA, NA),
+       lty    = c(NA, 1, 2, 3), lwd = 2, cex = 0.8)
+```
+
+La courbe de Michaelis-Menten ajustée passe très près de tous les points expérimentaux, avec les courbes Gauss-Newton et Levenberg-Marquardt visuellement superposées. On observe clairement la saturation progressive : pour $x \in [0,500]$, la vitesse de réaction augmente rapidement. Au-delà de $x=1000$, la vitesse croit moins rapidement et plafonne vers $y=V_{max}=40$. 
+
+```{r}
+# Analyse des résidus (Levenberg-Marquardt)
+plot(fitted(fit_lm), residuals(fit_lm),
+     main  = "Résidus vs Valeurs ajustées (LM)",
+     xlab  = "Valeurs ajustées ŷ",
+     ylab  = "Résidus",
+     pch   = 16, col = "red")
+abline(h = 0, col = "black", lty = 2)
+text(fitted(fit_lm), residuals(fit_lm),
+     labels = seq_along(x), pos = 3, cex = 0.7)
+```
+
+Le graphique des résidus vs valeurs ajustées permet de diagnostiquer la validité des hypothèses du modèle de moindres carrés :
+
+• les résidus semblement être répartis aléatoirement autour de zéro. Cela indique une absence de structure.
+
+• la dispersion des résidus doit être constante. Sur ces données biochimiques, un accroissement de la variance avec la valeur ajustée est observée.
+
+• les observations à faible concentration correspondent aux résidus les plus sensibles dans Gauss-Newton, car c'est la zone de la courbe à la plus forte courbure.
+
+Cependant, la méthode de Levenberg-Marquardt est supérieure en termes de sécurité algorithmique que Gauss-Newton. Si nous avions des points de départ plus improbables que celles de la réalité, Gauss-Newton aurait pu diverger. Levenberg-Marquardt permettrait lui d'ajuster son paramètre $\lambda$ pour converger lentement, mais sûrement, vers la solution optimale.
+
+
+
+---
+
+# Exercice 12
+
+De nombreuses études, notamment en **Médecine**, font intervenir une variable de réponse **dichotomique** et l’on souhaite modéliser la dépendance entre cette variable et un ensemble de variables explicatives.
+
+Le tableau suivant fournit les résultats d’un essai clinique pour un médicament.  
+On souhaite évaluer la relation entre l’amélioration de l’état du patient et :
+
+- son âge,
+- son poids.
+
+---
+
+## Données observées
+
+| \(y_i\) | Âge | Poids |
+|---:|---:|---:|
+| 1 | 27 | 70.0 |
+| 1 | 35 | 72.5 |
+| 1 | 33 | 75.5 |
+| 1 | 38 | 69.0 |
+| 1 | 23 | 80.0 |
+| 1 | 41 | 82.5 |
+| 1 | 36 | 67.5 |
+| 0 | 34 | 71.0 |
+| 0 | 38 | 71.5 |
+| 0 | 39 | 85.0 |
+| 0 | 37 | 82.5 |
+| 0 | 28 | 82.0 |
+| 0 | 42 | 84.5 |
+| 0 | 44 | 75.5 |
+| 0 | 48 | 90.0 |
+| 0 | 29 | 83.5 |
+| 0 | 39 | 66.5 |
+| 0 | 39 | 85.5 |
+| 0 | 44 | 85.5 |
+| 0 | 47 | 81.5 |
+
+où :
+
+\[
+y_i=
+\begin{cases}
+1 & \text{si le patient s’améliore}\\
+0 & \text{sinon}
+\end{cases}
+\]
+
+---
+
+## Modèle logistique
+
+On note :
+
+\[
+p_i=P(y_i=1)
+\]
+
+Le modèle logistique suppose que :
+
+\[
+\lambda_i=\log\left(\frac{p_i}{1-p_i}\right)
+\]
+
+est une fonction linéaire des variables explicatives :
+
+\[
+\lambda_i=\beta_0+\beta_1 x_{1i}+\beta_2 x_{2i}
+\]
+
+où :
+
+- \(x_{1i}\) = âge,
+- \(x_{2i}\) = poids.
+
+Ainsi :
+
+\[
+p_i=
+\frac{\exp(\beta_0+\beta_1x_{1i}+\beta_2x_{2i})}
+{1+\exp(\beta_0+\beta_1x_{1i}+\beta_2x_{2i})}
+\]
+
+---
+
+## Vraisemblance
+
+La fonction de vraisemblance est :
+
+\[
+L(\beta_0,\beta_1,\beta_2)
+=
+\prod_{i=1}^{n}
+p_i^{y_i}(1-p_i)^{1-y_i}
+\]
+
+La log-vraisemblance correspondante est :
+
+\[
+\ell(\beta_0,\beta_1,\beta_2)
+=
+\sum_{i=1}^{n}
+\left[
+y_i\log(p_i)+(1-y_i)\log(1-p_i)
+\right]
+\]
+
+ou encore :
+
+\[
+\ell(\beta)
+=
+\sum_{i=1}^{n} y_i(\beta_0+\beta_1x_{1i}+\beta_2x_{2i})
+-
+\sum_{i=1}^{n}
+\log\left(1+\exp(\beta_0+\beta_1x_{1i}+\beta_2x_{2i})\right)
+\]
+
+---
+
+## Dérivées premières
+
+Les dérivées partielles sont :
+
+\[
+\frac{\partial \ell}{\partial \beta_j}
+=
+\sum_{i=1}^{n}
+x_{ji}
+\left(
+y_i-p_i
+\right)
+\]
+
+pour \(j=0,1,2\).
+
+---
+
+## Hessienne
+
+Les dérivées secondes sont :
+
+\[
+\frac{\partial^2 \ell}{\partial \beta_r\partial \beta_s}
+=
+-\sum_{i=1}^{n}
+x_{ri}x_{si}p_i(1-p_i)
+\]
+
+La matrice hessienne est donc négative définie, ce qui garantit la concavité de la log-vraisemblance.
+
+---
+
+## Travail demandé
+
+Estimer les paramètres :
+
+\[
+\beta_0,\beta_1,\beta_2
+\]
+
+du modèle logistique à l’aide des algorithmes d’optimisation suivants :
+
+1. **simplexe de Nelder-Mead**
+2. **quasi-Newton BFGS**
+
+en utilisant différentes valeurs initiales.
+
+Comparer :
+
+- les estimations obtenues,
+- le nombre d’itérations,
+- la rapidité de convergence des méthodes.
+
+```{r}
+# ─── Données ────────────────────────────────────────────────────────────────
+yi  <- c(1, 1, 1, 1, 1, 1, 1,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0)
+age <- c(27,35,33,38,23,41,36, 34, 38, 39, 37, 
+         28, 42, 44, 48, 29, 39, 39, 44, 47)
+pds <- c(70,72.5,75.5,69,80,82.5,67.5,71,71.5,85,
+         82.5,82,84.5,75.5,90,83.5,66.5,85.5,85.5,81.5)
+
+donnees <- data.frame(yi = yi, age = age, poids = pds)
+n       <- nrow(donnees)
+X       <- cbind(1, age, pds)   # Matrice de design avec intercept
+p_dim   <- ncol(X)              # p = 3 paramètres (beta0, beta1, beta2)
+```
+
+La base de données contient $n=20$ patients d'un essai clinique avec la réponse binaire $y\in \{0,1\}$ (amélioration = 1 / absence = 0), et deux covariables : l'âge (23–48 ans) et le poids (66.5–90 kg). On modélise la probabilité de succès par la régression logistique $\lambda_i=\log\left(\frac{p_i}{1-p_i}\right)=\beta_0+\beta_1*âge_i+\beta_2*poids_i$ où $p_i=\frac{e^{\lambda_i}}{1+e^{\lambda_i}}$. 
+Le modèle inclut un intercept pour ne pas contraindre la logit à passer par l'origine. L'estimation par maximum de vraisemblance ne dispose d'aucune forme explicite, justifiant le recours aux algorithmes d'optimisation.
+
+```{r}
+# ─── Fonctions ──────────────────────────────────────────────────────────────
+# Log-vraisemblance (à maximiser)
+log_lik <- function(beta, X, y) {
+  eta    <- X %*% beta
+  log_p  <- eta - log(1 + exp(eta))     # log(p_i)
+  log_1p <- -log(1 + exp(eta))          # log(1 - p_i)
+  sum(y * log_p + (1 - y) * log_1p)
+}
+
+# Opposé de la log-vraisemblance (à minimiser)
+neg_log_lik <- function(beta, X, y) {
+  eta <- as.vector(X %*% beta)
+  # Stabilité numérique : log-sum-exp trick
+  ll <- sum(y * eta - log(1 + exp(eta)))
+  return(-ll)
+}
+
+# ─── Point de départ ────────────────────────────────────────────────────────
+beta0_init <- c(0, 0, 0)
+
+# ─── BFGS ───────────────────────────────────────────────────────────────────
+res_bfgs <- optim(
+  par     = beta0_init,
+  fn      = neg_log_lik,
+  X       = X, y = yi,
+  method  = "BFGS",
+  control = list(maxit = 10000)
+)
+
+# ─── Nelder-Mead ────────────────────────────────────────────────────────────
+res_nm <- optim(
+  par     = beta0_init,
+  fn      = neg_log_lik,
+  X       = X, y = yi,
+  method  = "Nelder-Mead",
+  control = list(maxit = 10000)
+)
+
+# ─── Référence : glm() ──────────────────────────────────────────────────────
+fit_glm <- glm(yi ~ age + pds, data = donnees, family = binomial(link = "logit"))
+
+# ─── Affichage ──────────────────────────────────────────────────────────────
+cat(sprintf("%-12s | %-12s | %-12s | %-12s\n",
+            "Paramètre", "BFGS", "Nelder-Mead", "glm (ref)"))
+nms <- c("beta0", "beta1(age)", "beta2(pds)")
+for (k in 1:3) {
+  cat(sprintf("%-12s | %-12.6f | %-12.6f | %-12.6f\n",
+              nms[k], res_bfgs$par[k], res_nm$par[k], coef(fit_glm)[k]))
+}
+cat(sprintf("\n%-12s | %-12.6f | %-12.6f\n",
+            "-l(beta_chap)", res_bfgs$value, res_nm$value))
+cat(sprintf("%-12s | %-12d | %-12d\n",
+            "Éval. f", res_bfgs$counts[1], res_nm$counts[1]))
+cat(sprintf("%-12s | %-12s | %-12s\n",
+            "Convergence",
+            ifelse(res_bfgs$convergence==0,"OK","ECHEC"),
+            ifelse(res_nm$convergence==0,"OK","ECHEC")))
+```
+
+On peut voir que BFGS et Nelder-Mead convergent vers les mêmes estimés que *glm()*, qui utilise l'algorithme de Newton-Raphson. On l'a utilisé en guise de vérification du code. L'estimateur $\hat\beta_1>0$ traduit qu'un âge plus élevé augmente la probabilité d'amélioration, tandis que $\hat\beta_2<0$  suggère qu'un poids plus élevé réduit cette probabilité. L'intercept $\hat\beta_0$ ajuste la probabilité de base. On doit cependant garder des réserves, car nous avons peu d'observations $(n=20)$ et $3$ paramètres, les estimés peuvent être donc peu précis et les intervalles de confiance larges.
+
+```{r}
+set.seed(42)
+n_sim    <- 100
+beta_ref <- res_bfgs$par     # EMV de référence (BFGS depuis (0,0,0))
+
+# Plage de conditions initiales
+eps_vals     <- c(1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8)
+percconv_bfgs_lr <- rep(NA, length(eps_vals))
+percconv_nm_lr   <- rep(NA, length(eps_vals))
+
+# Conditions initiales : tirées autour de l'origine
+beta_inits <- cbind(runif(n_sim, -5, 5),   # beta0
+                    runif(n_sim, -1, 1),    # beta1
+                    runif(n_sim, -1, 1))    # beta2
+
+for (j in seq_along(eps_vals)) {
+  conv_bfgs <- logical(n_sim)
+  conv_nm   <- logical(n_sim)
+
+  for (i in 1:n_sim) {
+    # BFGS
+    r_b <- optim(beta_inits[i,], neg_log_lik, X = X, y = yi,
+                 method = "BFGS",
+                 control = list(maxit = 10000, reltol = eps_vals[j]))
+    conv_bfgs[i] <- (r_b$convergence == 0 &&
+                       sqrt(sum((r_b$par - beta_ref)^2)) < 0.1)
+
+    # Nelder-Mead
+    r_n <- optim(beta_inits[i,], neg_log_lik, X = X, y = yi,
+                 method = "Nelder-Mead",
+                 control = list(maxit = 10000, reltol = eps_vals[j]))
+    conv_nm[i] <- (r_n$convergence == 0 &&
+                     sqrt(sum((r_n$par - beta_ref)^2)) < 0.1)
+  }
+
+  percconv_bfgs_lr[j] <- mean(conv_bfgs)
+  percconv_nm_lr[j]   <- mean(conv_nm)
+  cat(sprintf("ε=%.0e | BFGS: %3.0f%% | NM: %3.0f%%\n",
+              eps_vals[j],
+              percconv_bfgs_lr[j]*100,
+              percconv_nm_lr[j]*100))
+}
+
+plot(eps_vals, percconv_bfgs_lr,
+     type = "b", log = "x", pch = 16, col = "darkorange", lwd = 2,
+     xlim = c(1e-8, 1e-2), ylim = c(0, 1),
+     xlab = expression(epsilon), ylab = "Taux de convergence",
+     main = "Convergence selon ε — BFGS vs Nelder-Mead\n(Régression logistique)")
+lines(eps_vals, percconv_nm_lr,
+      type = "b", pch = 17, col = "steelblue", lwd = 2)
+legend("bottomleft",
+       c("BFGS", "Nelder-Mead"),
+       col = c("darkorange", "steelblue"), lwd = 2, pch = c(16,17))
+```
+
+La log-vraisemblance logistique est strictement concave en $\beta$ sous des conditions générales: il n'existe qu'un seul maximum global. Le taux de convergence est élevé à partir de $\epsilon \leq10^{-8}$. Les échecs pourraient correspondre à des conditions initiales très extrêmes où la fonction logistique sature et les gradients numériques deviennent trop petits pour orienter BFGS.
+
+```{r}
+set.seed(42)
+n_perf      <- 100
+tau_bfgs_lr <- numeric(n_perf)
+tau_nm_lr   <- numeric(n_perf)
+
+for (i in 1:n_perf) {
+  beta_start <- c(runif(1, -5, 5), runif(2, -1, 1))
+
+  r_b <- optim(beta_start, neg_log_lik, X = X, y = yi,
+               method = "BFGS", control = list(maxit = 10000))
+  tau_bfgs_lr[i] <- if (r_b$convergence != 0 ||
+      sqrt(sum((r_b$par - beta_ref)^2)) >= 0.1) Inf else r_b$counts[1]
+
+  r_n <- optim(beta_start, neg_log_lik, X = X, y = yi,
+               method = "Nelder-Mead", control = list(maxit = 10000))
+  tau_nm_lr[i] <- if (r_n$convergence != 0 ||
+      sqrt(sum((r_n$par - beta_ref)^2)) >= 0.1) Inf else r_n$counts[1]
+}
+
+# ─── Profil de performance ───────────────────────────────────────────────────
+tp    <- pmin(tau_bfgs_lr, tau_nm_lr)
+rho_b <- ifelse(is.finite(tau_bfgs_lr), tau_bfgs_lr / pmax(tp, 1), Inf)
+rho_n <- ifelse(is.finite(tau_nm_lr),   tau_nm_lr   / pmax(tp, 1), Inf)
+
+R_lr <- floor(1.5 * max(c(tau_bfgs_lr[is.finite(tau_bfgs_lr)],
+                           tau_nm_lr[is.finite(tau_nm_lr)])))
+rho_b[is.infinite(rho_b)] <- R_lr
+rho_n[is.infinite(rho_n)] <- R_lr
+
+fp <- function(rho, x) sapply(x, function(pi) mean(rho <= pi))
+xseq <- seq(1, R_lr * 1.1, length.out = 5000)
+
+plot(xseq, fp(rho_b, xseq),
+     type = "s", lwd = 2, col = "orange",
+     xlim = c(1, R_lr * 1.1), ylim = c(0, 1.2),
+     xlab = expression(pi), ylab = "P(ρ ≤ π)",
+     main = "Profil de performance — BFGS vs Nelder-Mead\n(Régression logistique)")
+lines(xseq, fp(rho_n, xseq), type = "s", lwd = 2, col = "steelblue")
+lines(xseq, rep(1, length(xseq)), col = "red", lwd = 1)
+abline(v = R_lr, col = "red", lty = "dashed")
+legend("bottomright",
+       c("BFGS", "Nelder-Mead"),
+       col = c("orange", "steelblue"), lwd = 2)
+
+cat(sprintf("Robustesse - BFGS        : %.0f%%\n", mean(is.finite(tau_bfgs_lr)) * 100))
+cat(sprintf("Robustesse - Nelder-Mead : %.0f%%\n", mean(is.finite(tau_nm_lr))   * 100))
+```
+
+Finalement, l'exercice nous a montré que BFGS s’est montré performant, car la log-vraisemblance d’un modèle logistique est une fonction concave qui facilite la convergence rapide vers l’optimum global.
+On peut en déduire alors les liens entre l’âge et le poids qui influencent la probabilité de succès du traitement.
+Par les données récoltées, nous avons pu les utiliser en guise d'outil de prédiction probabiliste.
+
+
+

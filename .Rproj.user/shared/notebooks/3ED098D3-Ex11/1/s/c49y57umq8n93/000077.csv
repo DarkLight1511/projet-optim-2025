@@ -1,0 +1,3 @@
+"0","text(500, coef(fit_lm)[1] * 1.02,"
+"0","     labels = paste0(""Vmax = "", round(coef(fit_lm)[1], 2)),"
+"0","     col = ""grey40"", cex = 0.85)"

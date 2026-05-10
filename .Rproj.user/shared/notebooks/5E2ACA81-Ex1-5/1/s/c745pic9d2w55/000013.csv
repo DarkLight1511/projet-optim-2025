@@ -1,0 +1,8 @@
+"0","filled.contour("
+"0","  x, y, z,"
+"0","  nlevels = 30,"
+"0","  color.palette = terrain.colors,"
+"0","  xlab = expression(theta[1]),"
+"0","  ylab = expression(theta[2]),"
+"0","  main = ""Courbes de niveau de la fonction de Rosenbrock"""
+"0",")"

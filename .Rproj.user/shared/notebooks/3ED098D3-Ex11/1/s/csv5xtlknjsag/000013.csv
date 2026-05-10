@@ -1,0 +1,3 @@
+"0","#install.packages(""minpack.lm"")"
+"0","library(minpack.lm)"
+"2","Avis : le package ‘minpack.lm’ a été compilé avec la version R 4.4.3"

@@ -1,0 +1,8 @@
+"0",""
+"0","# Graphique 2 : |π_{i+1} - π_i| en échelle log"
+"0","plot(1:iter, traj_diff,"
+"0","     type = ""b"", pch = 19, col = ""darkorange"", lwd = 2,"
+"0","     log  = ""y"","
+"0","     xlab = ""Itération i"","
+"0","     ylab = expression(""|"" * hat(pi)[i+1] - hat(pi)[i] * ""|"" ~ ""(log)""),"
+"0","     main = ""Vitesse de convergence"")"

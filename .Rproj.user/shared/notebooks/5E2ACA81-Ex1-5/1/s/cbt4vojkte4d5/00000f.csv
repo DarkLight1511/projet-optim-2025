@@ -1,0 +1,7 @@
+"0","f <- function(theta){"
+"0","  theta1 <- theta[1]"
+"0","  theta2 <- theta[2]"
+"0","  100 * (theta2 - theta1^2)^2 + (1 - theta1)^2"
+"0","}"
+"0",""
+"0","eps <- 0.0001"

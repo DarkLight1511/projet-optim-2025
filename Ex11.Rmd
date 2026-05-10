@@ -1,0 +1,281 @@
+---
+output:
+  pdf_document: 
+    latex_engine: xelatex
+  html_notebook: default
+  html_document:
+    df_print: paged
+---
+
+---
+
+# Exercice 11
+
+Un modèle utilisé en **Biochimie** (entre autres) s’écrit :
+
+\[
+y=\frac{\theta_1 x}{\theta_2+x}
+\]
+
+où \(x\) et \(y\) sont des concentrations de produits chimiques lorsque la réaction est à l’équilibre.
+
+On souhaite estimer les paramètres \(\theta_1\) et \(\theta_2\) à partir d’observations de valeurs prises par \(x\) et \(y\).
+
+---
+
+## Régression non linéaire
+
+Ici, la fonction de régression est **non linéaire** en \(\theta_1\) et \(\theta_2\).
+
+Diverses méthodes ont été proposées pour linéariser le modèle afin d’utiliser la régression linéaire classique.
+
+Par exemple :
+
+\[
+\frac{1}{y}
+=
+\frac{1}{\theta_1}
++
+\frac{\theta_2}{\theta_1}\frac{1}{x}
+\]
+
+La régression linéaire de \(1/y\) sur \(1/x\) fournit alors des estimations de \(\theta_1\) et \(\theta_2\).
+
+Cependant, ces méthodes sont aujourd’hui **obsolètes**, car il est possible d’utiliser directement des méthodes d’optimisation numérique.
+
+---
+
+## Méthodes d’optimisation possibles
+
+On peut utiliser par exemple :
+
+- la méthode du **simplexe de Nelder-Mead**
+- la méthode de la **plus grande pente**
+- la méthode de **Newton-Raphson**
+
+Dans le cas d’un critère de moindres carrés, les calculs peuvent être simplifiés grâce à la matrice :
+
+\[
+S=
+\begin{pmatrix}
+\frac{\partial f_1}{\partial \theta_1} & \cdots & \frac{\partial f_1}{\partial \theta_m} \\
+\vdots & \ddots & \vdots \\
+\frac{\partial f_n}{\partial \theta_1} & \cdots & \frac{\partial f_n}{\partial \theta_m}
+\end{pmatrix}
+\]
+
+où :
+
+\[
+f_i = y_i - h_i(\theta)
+\]
+
+---
+
+## Critère des moindres carrés
+
+Le critère d’ajustement est :
+
+\[
+Q=\sum_i (y_i-h_i(\theta))^2=\sum_i f_i^2
+\]
+
+Le gradient s’écrit :
+
+\[
+\frac{\partial Q}{\partial \theta_k}
+=
+\sum_i 2f_i\frac{\partial f_i}{\partial \theta_k}
+\]
+
+soit sous forme matricielle :
+
+\[
+g=2S'f
+\]
+
+La hessienne peut être approchée par :
+
+\[
+H\approx 2S'S
+\]
+
+---
+
+## Algorithme de Gauss-Newton
+
+La mise à jour des paramètres est alors :
+
+\[
+\theta_{i+1}
+=
+\theta_i-(S'S)^{-1}S'f
+\]
+
+Cette formule constitue l’algorithme de **Gauss-Newton**.
+
+---
+
+## Algorithme de Levenberg-Marquardt
+
+Une amélioration proposée par Levenberg consiste à utiliser :
+
+\[
+\theta_{i+1}
+=
+\theta_i-(\lambda I_m+S'S)^{-1}S'f
+\]
+
+où :
+
+- \(\lambda\) est un paramètre d’ajustement,
+- \(I_m\) est la matrice identité.
+
+Cette méthode combine :
+
+- la robustesse de la descente de gradient,
+- la rapidité de Newton-Raphson.
+
+Elle est connue sous le nom d’algorithme de **Levenberg-Marquardt**.
+
+---
+
+## Implémentation sous R
+
+Sous R :
+
+- l’algorithme de **Gauss-Newton** est implémenté par *nls()*
+- la méthode de Levenberg-Marquardt est implémentée par : *nls.lm()*
+
+---
+
+## Données observées
+
+Les observations disponibles sont :
+
+| \(x\) | \(y\) |
+|---:|---:|
+| 84.6 | 12.0 |
+| 83.9 | 12.5 |
+| 148.2 | 17.2 |
+| 147.8 | 16.7 |
+| 463.9 | 28.3 |
+| 463.8 | 26.9 |
+| 964.1 | 37.6 |
+| 967.6 | 35.8 |
+| 1925.0 | 38.5 |
+| 1900.0 | 39.9 |
+
+---
+
+## Travail demandé
+
+Ajuster le modèle :
+
+\[
+y=\frac{\theta_1 x}{\theta_2+x}
+\]
+
+1. à l’aide de l’algorithme de **Gauss-Newton**
+2. à l’aide de l’algorithme de **Levenberg-Marquardt**
+
+en partant des conditions initiales :
+
+\[
+\theta_1=10,\quad \theta_2=50
+\]
+
+Comparer les résultats obtenus ainsi que la vitesse de convergence des deux méthodes.
+
+```{r}
+#install.packages("minpack.lm")
+library(minpack.lm)
+```
+
+```{r}
+# Données
+x <- c(84.6, 83.9, 148.2, 147.8, 463.9, 463.8, 964.1, 967.6, 1925.0, 1900.0)
+y <- c(12.0, 12.5, 17.2, 16.7, 28.3, 26.9, 37.6, 35.8, 38.5, 39.9)
+donnees = data.frame(x = x, y = y)
+# Conditions initiales
+theta_init = list(theta1 = 10, theta2 = 50)
+
+# Gauss-Newton
+fit_gn = nls(y ~ (theta1 * x) / (theta2 + x), 
+             data = donnees, start = theta_init)
+
+# Levenberg-Marquardt 
+fit_lm = nlsLM(y ~ (theta1 * x) / (theta2 + x),
+               data = donnees, start = theta_init)
+
+
+cat(sprintf("%-12s | %-15s | %-15s\n", "Paramètre", "Gauss-Newton", "Lev.-Marquardt"))
+cat(sprintf("%-12s | %-15.6f | %-15.6f\n", "theta1 (Vmax)", 
+            coef(fit_gn)[1], coef(fit_lm)[1]))
+cat(sprintf("%-12s | %-15.6f | %-15.6f\n", "theta2 (KM)",   
+            coef(fit_gn)[2], coef(fit_lm)[2]))
+cat(sprintf("%-12s | %-15.6f | %-15.6f\n", "RSS",
+            sum(residuals(fit_gn)^2), sum(residuals(fit_lm)^2)))
+cat("\n")
+print(summary(fit_gn))
+print(summary(fit_lm))
+```
+
+```{r}
+cat("--- Gauss-Newton ---\n")
+print(confint(fit_gn))
+cat("--- Levenberg-Marquardt ---\n")
+print(confint(fit_lm))
+```
+
+Les deux algorithmes convergent vers des estimations quasi-identiques depuis le même point de départ $(\theta_1^{(0)}=10, \theta_2^{(0)}=50)$, en plus de partager la quasi même intervalle de confiance. Cela illustre que Gauss-Newton et Levenberg-Marquardt sont équivalents en terme de convergence
+
+
+
+```{r}
+# Ajustement Michaelis-Menten
+plot(donnees$x, donnees$y,
+     main = "Ajustement Michaelis-Menten",
+     xlab = "Concentration x",
+     ylab = "Vitesse de réaction y",
+     pch = 16, col = "black")
+x_seq <- seq(0, max(x) * 1.05, length.out = 500)
+lines(x_seq, predict(fit_gn,  newdata = list(x = x_seq)),
+      col = "blue", lwd = 2)
+lines(x_seq, predict(fit_lm,  newdata = list(x = x_seq)),
+      col = "red",       lwd = 2, lty = 2)
+text(500, coef(fit_lm)[1] * 1.02,
+     labels = paste0("Vmax = ", round(coef(fit_lm)[1], 2)),
+     col = "grey40", cex = 0.85)
+legend("bottomright",
+       legend = c("Données", "Gauss-Newton", "Lev.-Marquardt"),
+       col    = c("black", "blue", "red"),
+       pch    = c(16, NA, NA, NA),
+       lty    = c(NA, 1, 2, 3), lwd = 2, cex = 0.8)
+```
+
+La courbe de Michaelis-Menten ajustée passe très près de tous les points expérimentaux, avec les courbes Gauss-Newton et Levenberg-Marquardt visuellement superposées. On observe clairement la saturation progressive : pour $x \in [0,500]$, la vitesse de réaction augmente rapidement. Au-delà de $x=1000$, la vitesse croit moins rapidement et plafonne vers $y=V_{max}=40$. 
+
+```{r}
+# Analyse des résidus (Levenberg-Marquardt)
+plot(fitted(fit_lm), residuals(fit_lm),
+     main  = "Résidus vs Valeurs ajustées (LM)",
+     xlab  = "Valeurs ajustées ŷ",
+     ylab  = "Résidus",
+     pch   = 16, col = "red")
+abline(h = 0, col = "black", lty = 2)
+text(fitted(fit_lm), residuals(fit_lm),
+     labels = seq_along(x), pos = 3, cex = 0.7)
+```
+
+Le graphique des résidus vs valeurs ajustées permet de diagnostiquer la validité des hypothèses du modèle de moindres carrés :
+
+• les résidus semblement être répartis aléatoirement autour de zéro. Cela indique une absence de structure.
+
+• la dispersion des résidus doit être constante. Sur ces données biochimiques, un accroissement de la variance avec la valeur ajustée est observée.
+
+• les observations à faible concentration correspondent aux résidus les plus sensibles dans Gauss-Newton, car c'est la zone de la courbe à la plus forte courbure.
+
+Cependant, la méthode de Levenberg-Marquardt est supérieure en termes de sécurité algorithmique que Gauss-Newton. Si nous avions des points de départ plus improbables que celles de la réalité, Gauss-Newton aurait pu diverger. Levenberg-Marquardt permettrait lui d'ajuster son paramètre $\lambda$ pour converger lentement, mais sûrement, vers la solution optimale.
+
+

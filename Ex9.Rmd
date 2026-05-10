@@ -1,0 +1,307 @@
+---
+output:
+  pdf_document: 
+    latex_engine: xelatex
+  html_notebook: default
+  html_document:
+    df_print: paged
+---
+
+---
+
+# Exercice 9
+
+De nombreux problèmes d’estimation font intervenir des **données manquantes**.  
+Une approche générale de ces problèmes peut être développée en associant la méthode du **maximum de vraisemblance** avec un algorithme particulier appelé **algorithme EM**.
+
+---
+
+## Modèle multinomial
+
+Considérons une variable multinomiale :
+
+\[
+x = (x_1,x_2,x_3,x_4,x_5)'
+\]
+
+de loi :
+
+\[
+M(N,p_1,p_2,p_3,p_4,p_5)
+\]
+
+où les probabilités dépendent d’un paramètre \(\pi\) de la façon suivante :
+
+\[
+p_1=\frac12
+\]
+
+\[
+p_2=\frac{\pi}{4}
+\]
+
+\[
+p_3=\frac{1-\pi}{4}
+\]
+
+\[
+p_4=\frac{1-\pi}{4}
+\]
+
+\[
+p_5=\frac{\pi}{4}
+\]
+
+Ce type de modèle est notamment utilisé en **génétique des populations**.
+
+---
+
+## Vraisemblance
+
+Étant donnée une observation :
+
+\[
+(x_1,x_2,x_3,x_4,x_5)'
+\]
+
+la vraisemblance s’écrit :
+
+\[
+L(\pi)\propto
+\left(\frac12\right)^{x_1}
+\left(\frac{\pi}{4}\right)^{x_2}
+\left(\frac{1-\pi}{4}\right)^{x_3}
+\left(\frac{1-\pi}{4}\right)^{x_4}
+\left(\frac{\pi}{4}\right)^{x_5}
+\]
+
+avec un coefficient de proportionnalité égal à :
+
+\[
+\frac{N!}{x_1!x_2!x_3!x_4!x_5!}
+\]
+
+La log-vraisemblance est donc :
+
+\[
+\ell(\pi)=
+Cste
++x_1\log\left(\frac12\right)
++x_2\log\left(\frac{\pi}{4}\right)
++x_3\log\left(\frac{1-\pi}{4}\right)
++x_4\log\left(\frac{1-\pi}{4}\right)
++x_5\log\left(\frac{\pi}{4}\right)
+\]
+
+En dérivant :
+
+\[
+4\frac{d\ell}{d\pi}(\pi)
+=
+\frac{x_2+x_5}{\pi}
+-
+\frac{x_3+x_4}{1-\pi}
+\]
+
+On en déduit l’estimateur du maximum de vraisemblance :
+
+\[
+\hat{\pi}
+=
+\frac{x_2+x_5}{x_2+x_3+x_4+x_5}
+\]
+
+---
+
+## Données incomplètes
+
+Supposons maintenant qu’au lieu d’observer :
+
+\[
+(x_1,x_2,x_3,x_4,x_5)'
+\]
+
+on observe :
+
+\[
+(y_1,y_2,y_3,y_4)'
+\]
+
+avec :
+
+\[
+y_1=x_1+x_2
+\]
+
+\[
+y_2=x_3
+\]
+
+\[
+y_3=x_4
+\]
+
+\[
+y_4=x_5
+\]
+
+On ne dispose donc plus des données complètes permettant d’estimer directement \(\pi\).
+
+---
+
+## Principe de l’algorithme EM
+
+L’estimation peut néanmoins être obtenue grâce à l’algorithme **EM** :
+
+### Étape 1 : E-step
+
+Étant donnée une valeur courante \(\pi_i\), estimer les données complètes.
+
+Comme \(x_3\), \(x_4\) et \(x_5\) sont observées, il suffit d’estimer \(x_1\) et \(x_2\) :
+
+\[
+\hat{x}_1
+=
+y_1
+\frac{1/2}{1/2+\pi_i/4}
+\]
+
+\[
+\hat{x}_2
+=
+y_1
+\frac{\pi_i/4}{1/2+\pi_i/4}
+\]
+
+---
+
+### Étape 2 : M-step
+
+Utiliser les données complètes estimées pour calculer :
+
+\[
+\pi_{i+1}
+=
+\frac{\hat{x}_2+y_4}{\hat{x}_2+y_2+y_3+y_4}
+\]
+
+---
+
+### Étape 3
+
+Répéter les étapes précédentes jusqu’à convergence.
+
+Le critère de convergence choisi est :
+
+\[
+|\pi_{i+1}-\pi_i|<\varepsilon
+\]
+
+avec :
+
+\[
+\varepsilon=10^{-7}
+\]
+
+---
+
+## Application numérique
+
+Implémenter l’algorithme pour les données incomplètes suivantes :
+
+\[
+y_1=125,\quad y_2=18,\quad y_3=20,\quad y_4=34
+\]
+
+et la valeur initiale :
+
+\[
+\pi_0=0.5
+\]
+
+On adoptera le critère :
+
+\[
+|\pi_{i+1}-\pi_i|<10^{-7}
+\]
+
+```{r}
+# ─── Données et initialisation ──────────────────────────────────────────────
+y1 <- 125; y2 <- 18; y3 <- 20; y4 <- 34
+N  <- y1 + y2 + y3 + y4   
+
+pi_val <- 0.5              
+eps    <- 1e-7
+diff   <- 1
+
+# Suivi de la trajectoire
+traj_pi   <- pi_val
+traj_diff <- numeric(0)
+iter      <- 0
+
+# ─── Boucle EM ──────────────────────────────────────────────────────────────
+while (diff > eps) {
+
+  # Étape E : estimation des données complètes x1 et x2
+  denom  <- 1/2 + pi_val / 4
+  x2_est <- y1 * (pi_val / 4) / denom   # x2
+  x1_est <- y1 * (1/2)       / denom    # x1 (pour information)
+  # x3, x4, x5 directement observés via y2, y3, y4
+
+  # Étape M : mise à jour de pi
+  pi_new <- (x2_est + y4) / (x2_est + y2 + y3 + y4)
+
+  diff     <- abs(pi_new - pi_val)
+  pi_val   <- pi_new
+  iter     <- iter + 1L
+  traj_pi  <- c(traj_pi, pi_val)
+  traj_diff <- c(traj_diff, diff)
+}
+
+
+# ─── Vérification par optimize() ─────────────────────────────────────────────
+# Log-vraisemblance des données incomplètes
+log_lik_obs <- function(p) {
+  if (p <= 0 || p >= 1) return(-Inf)
+  y1 * log(1/2 + p/4) + y2 * log((1-p)/4) +
+    y3 * log((1-p)/4) + y4 * log(p/4)
+}
+
+res_opt <- optimize(log_lik_obs, interval = c(1e-6, 1 - 1e-6), maximum = TRUE)
+
+
+cat("Nombre d'itérations:", iter, "\n")
+cat(sprintf("%-20s : %.8f\n", "EM",         pi_val))
+cat(sprintf("%-20s : %.8f\n", "optimize()", res_opt$maximum))
+cat(sprintf("%-20s : %.8f\n", "Différence", abs(pi_val - res_opt$maximum)))
+```
+
+L'algorithme converge en 8 d'itérations depuis $\pi=0.5$ vers $\hat\pi \simeq 0.627$, ce qui illustre une propriété fondamentale de l'EM : dans les modèles exponentiels réguliers comme le multinomial, la convergence est garantie et globale. La vérification via *optimize()* confirme que l'EM a bien convergé vers le maximum global de la log-vraisemblance des données incomplètes, avec un écart inférieur à $10^{-8}$.
+
+```{r}
+# Évolution de pi_i
+plot(0:iter, traj_pi,
+     type = "b", pch = 19, col = "steelblue", lwd = 2,
+     xlab = "Itération i", ylab = expression(hat(pi)[i]),
+     main = expression("Convergence de " * hat(pi)[i]))
+abline(h = pi_val, col = "red", lty = 2)
+legend("bottomright",
+       legend = paste0("pi_hat = ", round(pi_val, 6)),
+       col = "red", lty = 2)
+
+# |π_{i+1} - π_i| en échelle log
+plot(1:iter, traj_diff,
+     type = "b", pch = 19, col = "darkorange", lwd = 2,
+     log  = "y",
+     xlab = "Itération i",
+     ylab = expression("|" * hat(pi)[i+1] - hat(pi)[i] * "|" ~ "(log)"),
+     main = "Vitesse de convergence")
+abline(h = eps, col = "red", lty = 2)
+legend("topright",
+       legend = paste0("eps = ", eps),
+       col = "red", lty = 2)
+```
+
+Le graphique de convergence de $\hat \pi_i$ converge rapidement de façon monotone et croissante depuis 0.5 vers $\hat\pi \simeq 0.627$. Chaque itération semble améliorer l'ajustement.
+Le graphique de vitesse de convergence révèle que la décroissance de $|\hat \pi_{i+1} - \hat \pi_{i}|$ est linéaire en échelle logarithmique. C'est la signature d'une convergence linéaire (géométrique), contrairement à la convergence quadratique de Newton-Raphson.
+

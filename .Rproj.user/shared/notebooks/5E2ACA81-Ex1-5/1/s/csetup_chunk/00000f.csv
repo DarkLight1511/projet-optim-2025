@@ -1,0 +1,4 @@
+"0","library(rgl)"
+"0","knitr::opts_chunk$set(echo = TRUE)"
+"0","options(rgl.useNULL = TRUE)"
+"0","rgl::setupKnitr(autoprint = TRUE)"

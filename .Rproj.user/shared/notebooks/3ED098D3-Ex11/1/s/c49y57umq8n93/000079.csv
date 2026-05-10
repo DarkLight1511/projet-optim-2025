@@ -1,0 +1,5 @@
+"0","legend(""bottomright"","
+"0","       legend = c(""Données"", ""Gauss-Newton"", ""Lev.-Marquardt""),"
+"0","       col    = c(""black"", ""blue"", ""red""),"
+"0","       pch    = c(16, NA, NA, NA),"
+"0","       lty    = c(NA, 1, 2, 3), lwd = 2, cex = 0.8)"

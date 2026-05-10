@@ -1,0 +1,7 @@
+"0",""
+"0","# Décroissance du score en échelle log"
+"0","plot(0:(niter-1), score_traj,"
+"0","     type = ""b"", pch = 19, col = ""darkorange"", lwd = 2,"
+"0","     log  = ""y"","
+"0","     xlab = ""Itération"", ylab = ""|score(θ)| (échelle log)"","
+"0","     main = ""Décroissance du score"")"

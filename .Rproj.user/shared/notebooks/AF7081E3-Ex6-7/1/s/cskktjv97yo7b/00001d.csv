@@ -1,0 +1,2 @@
+"0","legend(""topright"", legend = paste0(""EMV = "", round(theta_hat, 6)),"
+"0","       col = ""red"", lty = 2)"

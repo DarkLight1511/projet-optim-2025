@@ -1,0 +1,7 @@
+"0",""
+"0","legend(""bottomleft"","
+"0","       legend = names_methods,"
+"0","       col    = cols_methods,"
+"0","       lwd    = 2,"
+"0","       pch    = pch_methods,"
+"0","       bg     = ""white"")"

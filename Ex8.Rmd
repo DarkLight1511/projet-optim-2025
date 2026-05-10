@@ -1,0 +1,203 @@
+---
+output:
+  pdf_document: 
+    latex_engine: xelatex
+  html_notebook: default
+  html_document:
+    df_print: paged
+---
+
+---
+
+# Exercice 8
+
+Intéressons-nous à l’estimation des trois paramètres de la loi gamma de densité :
+
+\[
+f(x;\alpha, \sigma, p)=
+\frac{1}{\sigma \Gamma(p)}
+\left(\frac{x-\alpha}{\sigma}\right)^{p-1}
+\exp\left(-\frac{x-\alpha}{\sigma}\right)
+\]
+
+où \( \alpha \le x < +\infty \), \( \sigma > 0 \) et \( p > 2 \).
+
+---
+
+## Log-vraisemblance
+
+La log-vraisemblance correspondante s’écrit :
+
+\[
+\ell(\alpha, \sigma, p)=
+-np \log(\sigma)
+- n \log \Gamma(p)
++ (p-1)\sum_i \log(x_i - \alpha)
+- \sum_i \frac{x_i - \alpha}{\sigma}
+\]
+
+---
+
+## Équations du premier ordre
+
+Les équations de vraisemblance sont obtenues en annulant les dérivées partielles :
+
+\[
+\begin{cases}
+\frac{\partial \ell}{\partial \alpha}
+= -(p-1)\sum_i (x_i - \alpha)^{-1} + \frac{n}{\sigma} = 0 \\
+\\
+\frac{\partial \ell}{\partial \sigma}
+= -\frac{np}{\sigma} + \sum_i \frac{x_i - \alpha}{\sigma^2} = 0 \\
+\\
+\frac{\partial \ell}{\partial p}
+= -n \log(\sigma)
+- n \frac{d}{dp} \log \Gamma(p)
++ \sum_i \log(x_i - \alpha) = 0
+\end{cases}
+\]
+
+---
+
+## Remarque
+
+Ces trois équations simultanées ne peuvent pas être résolues explicitement.  
+On doit donc recourir à des **algorithmes d’optimisation numérique**.
+
+---
+
+## Contraintes sur les paramètres
+
+Les paramètres sont soumis aux contraintes suivantes :
+
+- \( \sigma > 0 \)
+- \( p > 2 \)
+- \( \alpha \le x_{\min} \)
+
+Pour lever ces contraintes, on effectue la reparamétrisation suivante :
+
+\[
+\begin{cases}
+\sigma = u^2 \\
+p = 2 + v^2 \\
+\alpha = x_{\min} - w^2
+\end{cases}
+\]
+
+où \( x_{\min} \) est la plus petite observation.
+
+On obtient ainsi un problème d’optimisation **sans contraintes**.
+
+---
+
+## Simulation des données
+
+Générer 100 observations suivant cette loi avec :
+
+\[
+\alpha = 5, \quad \sigma = 1, \quad p = 6
+\]
+
+Sous R, cela peut être réalisé avec **rgamma(100, shape = p, scale = sigma)** puis en ajoutant la translation $\alpha$=5.
+
+Utiliser ensuite l’algorithme du simplexe de Nelder-Mead pour maximiser la log-vraisemblance en partant des valeurs initiales $\alpha = x_{min} − 0.01^2$, $\sigma = 4$ et $p = 3$, ce qui correspond à $w = 0.01$, $u = 2$ et $v = 1$.
+Pour cet algorithme, les dérivées premières et secondes de la fonction de logvraisemblance *ne sont pas requises*. On minimise directement moins la log-vraisemblance, ce qui constitue un avantage lorsque les dérivées sont difficiles à calculer, comme c’est le cas ici.
+
+---
+
+```{r}
+n <- 100
+alpha <- 5
+sigma <- 1
+p <- 6
+
+x <- rgamma(n, shape = p, scale = sigma) + alpha
+x_min = min(x)
+```
+
+```{r}
+# On minimise l'opposé de la log-vraisemblance
+neg_log_vraisemblance <- function(params, data, x_min_val) {
+  u     <- params[1]
+  v     <- params[2]
+  w     <- params[3]
+  sigma <- u^2
+  p     <- 2 + v^2
+  alpha <- x_min_val - w^2
+
+  # Garde numérique : sigma > 0 et tous (x_i - alpha) > 0
+  diffs <- data - alpha
+  if (sigma <= 0 || any(diffs <= 0)) return(1e10)
+
+  n_obs <- length(data)
+  l <- -n_obs * p * log(sigma) -
+        n_obs * lgamma(p) +
+        (p - 1) * sum(log(diffs)) -
+        sum(diffs / sigma)
+
+  return(-l)
+}
+```
+
+```{r}
+par_init <- c(u = 2, v = 1, w = 0.01)
+res_nm <- optim(par = par_init,
+                fn = neg_log_vraisemblance,
+                data = x,
+                x_min_val = x_min,
+                method = "Nelder-Mead")
+u_opt <- res_nm$par[1]
+v_opt <- res_nm$par[2]
+w_opt <- res_nm$par[3]
+```
+
+```{r}
+cat("Convergence       :", res_nm$convergence,
+    ifelse(res_nm$convergence == 0, "(succès)", "(non convergé)"), "\n")
+cat("Valeur -l(theta_chap)     :", res_nm$value, "\n")
+cat("Évaluations de f  :", res_nm$counts["function"], "\n\n")
+
+sigma_hat <- u_opt^2
+p_hat     <- 2 + v_opt^2
+alpha_hat <- x_min - w_opt^2
+
+cat(sprintf("%-10s | %-12s | %-12s | %-12s\n",
+            "Paramètre", "Vrai", "Estimé", "Écart"))
+cat(sprintf("%-10s | %-12.6f | %-12.6f | %-12.6f\n",
+            "alpha", alpha, alpha_hat, abs(alpha - alpha_hat)))
+cat(sprintf("%-10s | %-12.6f | %-12.6f | %-12.6f\n",
+            "sigma", sigma, sigma_hat, abs(sigma - sigma_hat)))
+cat(sprintf("%-10s | %-12.6f | %-12.6f | %-12.6f\n",
+            "p", p, p_hat, abs(p - p_hat)))
+```
+
+```{r}
+# Grille de valeurs pour la densité
+x_grid  <- seq(min(x) * 0.95, max(x) * 1.05, length.out = 500)
+
+# Densité gamma : f(x; alpha, sigma, p)
+dgamma_shifted <- function(x_val, alpha_v, sigma_v, p_v) {
+  z <- (x_val - alpha_v) / sigma_v
+  ifelse(z > 0,
+         dgamma(z, shape = p_v, rate = 1) / sigma_v,
+         0)
+}
+
+dens_true <- dgamma_shifted(x_grid, alpha, sigma, p)
+dens_est  <- dgamma_shifted(x_grid, alpha_hat, sigma_hat, p_hat)
+
+hist(x, probability = TRUE, breaks = 20,
+     col  = "gold", border = "white",
+     main = "Loi Gamma — Densité réelle vs estimée",
+     xlab = "x", ylab = "Densité")
+lines(x_grid, dens_true, col = "blue", lwd = 2.5)
+lines(x_grid, dens_est,  col = "red",       lwd = 2.5, lty = 2)
+legend("topright",
+       legend = c(
+         "Densité avec les valeurs réelles",
+         "Densité avec les valeurs estimées"),
+       col = c("blue", "red"), lwd = 2.5, lty = c(1, 2))
+```
+
+La superposition des densités réelle (bleue) et estimée (rouge pointillée) sur l'histogramme permet d'évaluer visuellement la qualité de l'ajustement. En l'occurence, les deux courbes se suivent avec $n=100$ : cela confirme que Nelder-Mead, bien qu'il ignore les dérivées de la log-vraisemblance, parvient à localiser le maximum global dans un espace de dimension 3 grâce à la régularité de la vraisemblance gamma. 
+Le recours à Nelder-Mead est ici justifié : les dérivées partielles de $l$ par rapport à $p$ font intervenir la dérivée de $log(\Gamma(p))$, difficile à manipuler analytiquement avec la reparamétrisation $p=2+v^2$.

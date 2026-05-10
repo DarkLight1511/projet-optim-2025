@@ -1,0 +1,7 @@
+"0","n <- 100"
+"0","alpha <- 5"
+"0","sigma <- 1"
+"0","p <- 6"
+"0",""
+"0","x <- rgamma(n, shape = p, scale = sigma) + alpha"
+"0","x_min = min(x)"

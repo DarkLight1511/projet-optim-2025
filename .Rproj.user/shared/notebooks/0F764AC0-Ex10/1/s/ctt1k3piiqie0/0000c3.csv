@@ -1,0 +1,2 @@
+"0","curve(p_true*dnorm(x, mu1_true, s1_true) + (1-p_true)*dnorm(x, mu2_true, s2_true),"
+"0","add = TRUE, col = ""blue"", lwd = 2) # Réelle"

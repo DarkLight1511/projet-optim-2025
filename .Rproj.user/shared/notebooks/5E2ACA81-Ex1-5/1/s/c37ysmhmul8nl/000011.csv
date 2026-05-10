@@ -1,0 +1,3 @@
+"0",""
+"0","# trajectoire"
+"0","lines(traj[,1], traj[,2], col = ""blue"", lwd = 2)"

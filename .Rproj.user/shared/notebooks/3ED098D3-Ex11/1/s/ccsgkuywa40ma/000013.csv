@@ -1,0 +1,2 @@
+"0","text(fitted(fit_lm), residuals(fit_lm),"
+"0","     labels = seq_along(x), pos = 3, cex = 0.7)"

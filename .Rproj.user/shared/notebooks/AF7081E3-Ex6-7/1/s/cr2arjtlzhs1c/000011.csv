@@ -1,0 +1,6 @@
+"0",""
+"0","for (k in 2:5) {"
+"0","  lines(eps_vals, all_conv[[k]],"
+"0","        type = ""b"", pch = pch_methods[k],"
+"0","        col = cols_methods[k], lwd = 2)"
+"0","}"

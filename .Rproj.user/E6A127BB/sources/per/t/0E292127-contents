@@ -1,0 +1,167 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+## Exercice 8:
+
+```{r}
+n <- 100
+alpha <- 5
+sigma <- 1
+p <- 6
+
+x <- rgamma(n, shape = p, scale = sigma) + alpha
+xmin <- min(x)
+
+f <- function(x, theta){
+  alpha <- theta[1]
+  sigma <- theta[2]
+  p <- theta[3]
+  
+  1/(sigma*gamma(p)) * ((x-alpha)/sigma)^(p-1) * exp(-(x-alpha)/sigma)
+}
+```
+
+```{r}
+param_transform <- function(theta){
+  w <- theta[1]
+  u <- theta[2]
+  v <- theta[3]
+  
+  alpha <- xmin - w^2
+  sigma <- u^2
+  p <- 2 + v^2
+  
+  return(list(alpha = alpha, sigma = sigma, p = p))
+}
+```
+
+```{r}
+neg_loglik <- function(theta, x){
+  par <- param_transform(theta)
+  alpha <- par$alpha
+  sigma <- par$sigma
+  p <- par$p
+  
+  #if (sigma <= 0 || p <= 2 || any(x <= alpha)) return(Inf)
+  
+  n <- length(x)
+  
+  ll <- -n*p*log(sigma) -
+        n*lgamma(p) +
+        (p-1)*sum(log(x - alpha)) -
+        sum((x - alpha)/sigma)
+  
+  return(-ll)
+}
+```
+
+```{r}
+theta0 <- c(w = 0.01, u = 2, v = 1)
+x <- rgamma(n, shape = p, scale = sigma) + alpha
+
+res_nm <- optim(
+  par = theta0,
+  fn = neg_loglik,
+  x = x,
+  method = "Nelder-Mead",
+  control = list(reltol = 1e-8)
+)
+
+res_nm
+```
+
+```{r}
+alpha <- 5
+sigma <- 1
+p <- 6
+n <- 5000
+
+x <- rgamma(n, shape = p, scale = sigma) + alpha
+
+summary(x)
+min(x)
+
+```
+
+
+```{r}
+est <- param_transform(res_nm$par)
+
+est
+```
+
+```{r}
+n <- 500
+theta_chap <- cbind(
+  runif(n, min = 0, max = 1),   # w
+  runif(n, min = 1, max = 3),   # u
+  runif(n, min = 0, max = 2)    # v
+)
+
+dt <- matrix(rep(NA,400))
+
+for (i in 1:200) {
+  t0 <- Sys.time()
+  theta <-  optim(par = theta0, 
+                  fn = neg_loglik,
+                  x = x,
+                  method = "Nelder-Mead",
+                  control = list(reltol = 1e-8))
+  t1 <- Sys.time()
+  dt[i] <- t1-t0
+}
+
+tau <- min(dt)
+rho <- dt/tau
+
+R <- 1.5*max(rho)
+p <- seq(1,1.2*R,length.out=500)
+
+pr1 <- function(x) {
+  k <- length(x)
+  ans <- rep(NA,k)
+  for (j in 1:k) {
+    ans[j] <- mean(rho[,1]<=x[j])
+}
+return(ans)
+}
+
+pr2 <- function(x) {
+  k <- length(x)
+  ans <- rep(NA,k)
+  for (j in 1:k) {
+    ans[j] <- mean(rho[,2]<=x[j])
+}
+return(ans)
+}
+
+
+curve(pr1,xlim=c(1,1.2*R))
+curve(pr2,xlim=c(1,1.2*R),add=TRUE,col="blue")
+
+
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

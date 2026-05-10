@@ -1,0 +1,7 @@
+"0","par(mfrow = c(1, 2))"
+"0",""
+"0","# Graphique 1 : évolution de pi_i"
+"0","plot(0:iter, traj_pi,"
+"0","     type = ""b"", pch = 19, col = ""steelblue"", lwd = 2,"
+"0","     xlab = ""Itération i"", ylab = expression(hat(pi)[i]),"
+"0","     main = expression(""Convergence de "" * hat(pi)[i]))"
